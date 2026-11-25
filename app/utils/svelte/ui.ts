@@ -69,7 +69,7 @@ export function conditionalEvent(node, { callback, condition, event }) {
 }
 
 export function createEventDispatcher<EventMap extends Record<string, any> = any>(): EventDispatcher<EventMap> {
-    return impl.createEventDispatcher<EventMap>();
+    return impl.createEventDispatcher() as EventDispatcher<EventMap>;
 }
 export function goBack(options: BackNavigationOptions = {}) {
     const frame = Frame.topmost();
