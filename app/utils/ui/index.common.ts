@@ -1,6 +1,6 @@
 import { InAppBrowser } from '@akylas/nativescript-inappbrowser';
 import { lc } from '@nativescript-community/l';
-import { NativeViewElementNode, createElement } from '@nativescript-community/svelte-native/dom';
+import { NativeViewElementNode, resolveComponentElement as svelteResolveComponentElement, type ComponentInstance, type PageSpec } from '@nativescript-community/svelte-native/dom';
 import { AlertDialog, MDCAlertControlerOptions, alert } from '@nativescript-community/ui-dialogs';
 import { SnackBarOptions, showSnack as mdShowSnack } from '@nativescript-community/ui-snackbar';
 import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
@@ -21,15 +21,13 @@ import { navigate } from '@shared/utils/svelte/ui';
 export function timeout(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
-export interface ComponentInstanceInfo<T extends ViewBase = View, U = SvelteComponent> {
+export interface ComponentInstanceInfo<T extends ViewBase = View, U = ComponentInstance> {
     element: NativeViewElementNode<T>;
     viewInstance: U;
 }
-export function resolveComponentElement<T>(viewSpec: typeof SvelteComponent<T>, props?: T): ComponentInstanceInfo {
-    const dummy = createElement('fragment', window.document as any);
-    const viewInstance = new viewSpec({ target: dummy, props });
-    const element = dummy.firstElement() as NativeViewElementNode<View>;
-    return { element, viewInstance };
+// the instance is typed by each caller (the component class of the page it mounts)
+export function resolveComponentElement<T>(viewSpec: PageSpec<T>, props?: T): ComponentInstanceInfo<any, any> {
+    return svelteResolveComponentElement(viewSpec, props);
 }
 
 export function createView<T extends View>(claz: new () => T, props: Partial<Pick<T, keyof T>> = {}, events?) {
@@ -211,8 +209,8 @@ export async function showAlertOptionSelect(props?: ComponentProps<OptionSelect_
     }
 }
 
-export async function showAlertDialog<T>(viewSpec: typeof SvelteComponent<T>, props?: T, options?: Partial<AlertOptions & MDCAlertControlerOptions>) {
-    let componentInstanceInfo: ComponentInstanceInfo<GridLayout, SvelteComponent<T>>;
+export async function showAlertDialog<T>(viewSpec: PageSpec<T>, props?: T, options?: Partial<AlertOptions & MDCAlertControlerOptions>) {
+    let componentInstanceInfo: ComponentInstanceInfo<GridLayout, ComponentInstance>;
     // try {
     componentInstanceInfo = resolveComponentElement(viewSpec, {
         onClose: (result) => {
@@ -222,7 +220,7 @@ export async function showAlertDialog<T>(viewSpec: typeof SvelteComponent<T>, pr
             view.bindingContext.closeCallback(item);
         },
         ...props
-    }) as ComponentInstanceInfo<GridLayout, SvelteComponent<T>>;
+    }) as ComponentInstanceInfo<GridLayout, ComponentInstance>;
     const view: View = componentInstanceInfo.element.nativeView;
     const dialog = new AlertDialog({
         view,

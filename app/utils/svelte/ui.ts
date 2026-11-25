@@ -2,7 +2,7 @@ import { Application, EventData, Frame, Observable, Page, PageBase, View } from 
 import { throttle } from '@nativescript/core/utils';
 import { onDestroy } from 'svelte';
 import { closeModal as sCloseModal, goBack as sGoBack, navigate as sNavigate, showModal as sShowModal } from '@nativescript-community/svelte-native';
-import { BackNavigationOptions, NavigationOptions, ShowModalOptions, resolveTarget } from '@nativescript-community/svelte-native/dom';
+import { BackNavigationOptions, ComponentInstance, NavigationOptions, ShowModalOptions, resolveTarget } from '@nativescript-community/svelte-native/dom';
 import { fade as nativeFade, easings, transition, type TransitionParams } from '@nativescript-community/svelte-native/transitions';
 
 export { createEventDispatcher } from 'svelte';
@@ -96,7 +96,7 @@ export function goBack(options: BackNavigationOptions = {}) {
     }
     return sGoBack(options);
 }
-type NavigateFunc = <T>(options: NavigationOptions<T>) => SvelteComponent<T>;
+type NavigateFunc = <T>(options: NavigationOptions<T>) => ComponentInstance;
 const throttledSNavigate = throttle(sNavigate, 500) as NavigateFunc;
 export function navigate<T>(options: NavigationOptions<T>) {
     return throttledSNavigate<T>(options);
