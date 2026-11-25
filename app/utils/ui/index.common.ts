@@ -8,7 +8,7 @@ import { showPopover } from '@nativescript-community/ui-popover/svelte';
 import { type GridLayout, Utils, type View, type ViewBase } from '@nativescript/core';
 import { AlertOptions } from '@nativescript/core/ui/dialogs/dialogs-common';
 import { debounce } from '@nativescript/core/utils';
-import { flush } from 'svelte/internal';
+import { flushSync as flush } from 'svelte';
 import type LoadingIndicator__SvelteComponent_ from '@shared/components/LoadingIndicator.svelte';
 import LoadingIndicator from '@shared/components/LoadingIndicator.svelte';
 import type OptionSelect__SvelteComponent_ from '@shared/components/OptionSelect.svelte';

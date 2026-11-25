@@ -1,10 +1,11 @@
 import { Application, EventData, Frame, Observable, Page, PageBase, View } from '@nativescript/core';
 import { throttle } from '@nativescript/core/utils';
-import { EventDispatcher, onDestroy } from 'svelte';
+import { onDestroy } from 'svelte';
 import { closeModal as sCloseModal, goBack as sGoBack, navigate as sNavigate, showModal as sShowModal } from '@nativescript-community/svelte-native';
 import { BackNavigationOptions, NavigationOptions, ShowModalOptions, resolveTarget } from '@nativescript-community/svelte-native/dom';
-import { asSvelteTransition, easings } from '@nativescript-community/svelte-native/transitions';
-import { get_current_component } from 'svelte/internal';
+import { fade as nativeFade, easings, transition, type TransitionParams } from '@nativescript-community/svelte-native/transitions';
+
+export { createEventDispatcher } from 'svelte';
 
 export const globalObservable = new Observable();
 
@@ -50,49 +51,23 @@ export function createUnregisterGlobalEventListener(eventName: string) {
     };
 }
 
-export function fade(node, { delay = 0, duration = 400, easing = easings.easeInOutQuart } = {}) {
-    const opacity = node.nativeView.opacity;
-    return asSvelteTransition(node, delay, duration, easing, (t) => ({
-        opacity: t * opacity
-    }));
+// Svelte 5's custom renderer has no transition: directive, so these are attachments: {@attach fade({ duration: 300 })}
+export function fade(params: TransitionParams = {}) {
+    return nativeFade({ easing: easings.easeInOutQuart, ...params });
 }
 
-export function slide(node, { delay = 0, duration = 400, easing = easings.easeInOutQuart, translation = 200 }) {
-    return asSvelteTransition(node, delay, duration, easing, (t) => ({
-        translate: {
-            x: 0,
-            y: (1 - t) * translation
-        }
-    }));
+export function slide({ delay = 0, duration = 400, easing = easings.easeInOutQuart, translation = 200, ...options }: TransitionParams & { translation?: number } = {}) {
+    return transition(() => ({ delay, duration, curve: easing, props: (t) => ({ translate: { x: 0, y: (1 - t) * translation } }) }), options);
 }
 
-// function slide(node, { delay = 0, duration = 400, easing = CoreTypes.AnimationCurve.easeOut }) {
-//     const height = node.nativeView.effectiveHeight;
-//     const scaleX = node.nativeView.scaleX;
-//     const scaleY = node.nativeView.scaleY;
-//     const translateX = node.nativeView.translateX;
-//     const translateY = node.nativeView.translateY;
-//     return asSvelteTransition(node, delay, duration, easing, t => ({
-//         scale: {
-//             x: scaleX,
-//             y: t * scaleY
-//         },
-//         translate: {
-//             x: translateX,
-//             y: translateY - t * 0.5 * height
-//         }
-//     }));
-// }
-
-export function scale(node, { delay = 0, duration = 400, easing = easings.easeInOutQuart }) {
-    const scaleX = node.nativeView.scaleX;
-    const scaleY = node.nativeView.scaleY;
-    return asSvelteTransition(node, delay, duration, easing, (t) => ({
-        scale: {
-            x: t * scaleX,
-            y: t * scaleY
-        }
-    }));
+export function scale({ delay = 0, duration = 400, easing = easings.easeInOutQuart, ...options }: TransitionParams = {}) {
+    return transition(
+        (view) => {
+            const { scaleX, scaleY } = view;
+            return { delay, duration, curve: easing, props: (t) => ({ scale: { x: t * scaleX, y: t * scaleY } }) };
+        },
+        options
+    );
 }
 
 export function conditionalEvent(node, { callback, condition, event }) {
@@ -111,18 +86,6 @@ export function conditionalEvent(node, { callback, condition, event }) {
     };
 }
 
-export function createEventDispatcher<EventMap extends Record<string, any> = any>(): EventDispatcher<EventMap> {
-    const component = get_current_component();
-    return (type, event?, options?) => {
-        const callbacks = component.$$.callbacks[type];
-        if (callbacks) {
-            callbacks.slice().forEach((fn) => {
-                fn.call(component, event);
-            });
-        }
-        return true;
-    };
-}
 export function goBack(options: BackNavigationOptions = {}) {
     const frame = Frame.topmost();
     // this means the frame is animating

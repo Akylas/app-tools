@@ -1,4 +1,3 @@
-import { flush } from 'svelte/internal';
 
 /**
  * Svelte 4 runs its updates in a promise callback, so an error thrown by a reactive statement or a template expression is swallowed, and the
@@ -37,5 +36,6 @@ export function guardFlush(scheduled: () => void, onError: (error: unknown) => v
  * line in dev...).
  */
 export function installSvelteFlushGuard(onError: (error: unknown) => void): () => void {
-    return guardFlush(flush, onError);
+    // Svelte 5 has no scheduler promise to guard: an error in an effect is thrown to whoever flushed
+    return () => {};
 }

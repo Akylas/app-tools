@@ -17,10 +17,6 @@ type FlingGestureHandlerOptions = import('@nativescript-community/gesturehandler
 type LongPressGestureHandlerOptions = import('@nativescript-community/gesturehandler').LongPressGestureHandlerOptions;
 type HighlightEventData = import('@nativescript-community/ui-chart/charts/Chart').HighlightEventData;
 
-declare module 'svelte/internal' {
-    export function get_current_component();
-    export function flush(): void;
-}
 type MultiPlatform<T> = T & {
     [K in keyof T as `ios:${K}`]: T[K];
 } & {

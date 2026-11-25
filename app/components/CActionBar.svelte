@@ -70,7 +70,7 @@
     rows="*"
     {...$$restProps}
     use:conditionalEvent={{ condition: blockTouches, event: 'tap', callback: () => {} }}
-    transition:fade={{ duration: 300 }}
+    {@attach fade({ duration: 300 })}
     android:marginTop={useInsetMargin ? $windowInset.top : 0}>
     <label
         class={'actionBarTitle ' + clazz}
