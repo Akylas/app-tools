@@ -1,10 +1,11 @@
 ---
-name: nativescript-svelte
-description: Stack conventions for svelte-native / NativeScript apps — svelte version constraints and which idioms are unavailable, reactivity and perf traps, platform splits, build-time flags, and native-object lifetimes. Use when writing or reviewing .svelte / .ts code in a NativeScript app.
+paths:
+    - "**/*.svelte"
 ---
 
-Conventions for the **stack**, not for any one app. Nothing here encodes a directory layout — derive
-that per repo (see `understand-project`).
+
+Loaded when a `.svelte` file is read or edited. Conventions for the **stack**, not for any one app.
+Nothing here encodes a directory layout — derive that per repo (see the `understand-project` skill).
 
 ## First: pin the versions, do not assume them
 
