@@ -50,6 +50,15 @@ a wasted update is a real layout/draw pass.
 - Lazy-load heavy screens with `await import(...)` and `<svelte:component>`; a static import puts the
   whole subtree on the startup path.
 
+## Layouts
+
+Layouts are declarative:
+
+- Sizes are constants, `%`, `auto` or star rows/columns. Never compute a size in JS from a measured view (e.g. the height of another block), from image dimensions or ratios: that needs a second render pass and makes the screen jump. The only measure allowed is the height of the page itself.
+- One layout per case (with/without code, with/without photos...). The content fits its slot: an image sizes itself (`aspectFit`, centered, `aspectRatio` from the data) and keeps its own rounded corners.
+- Simplify: one `label` with `span`s (and a `\n`) instead of a stack of labels.
+- No `{#if __IOS__}` / `{#if __ANDROID__}` around markup in templates. Share the markup and style the platform difference with CSS (`app.ios.scss` / `app.android.scss`), `ios:` / `android:` prefixed attributes, or a variant name both platforms map (`ui-button`: `contained`, `flat`, `text`, `outline`). A platform ternary is fine in a script.
+
 ## Build-time flags
 
 Apps in this family inject compile-time constants via webpack `DefinePlugin` (`PRODUCTION`, `DEV_LOG`,
@@ -101,5 +110,6 @@ Views, layers, datasources, decoders, bitmaps and listeners are backed by native
 - [ ] Every `console.log` gated behind the debug flag
 - [ ] Every `on(...)`/listener registration has a matching removal on destroy
 - [ ] Platform siblings (`.android` / `.ios`) kept in step
+- [ ] No size computed in JS from a measured view or image; no `{#if __IOS__}` around markup
 - [ ] No new `as any` on a shared interface; narrow instead
 - [ ] Frequently toggled views use `visibility`, heavy rare ones use `{#if}` + lazy import
