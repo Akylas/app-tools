@@ -292,5 +292,18 @@ export default [
             // 'eslint-plugin-svelte/parse-error': 'off',
             'no-undef': 'off'
         }
+    },
+    {
+        // colors are stored as hex, see agents/principles.md. Not enforced in .scss (not linted).
+        files: ['**/*.ts', '**/*.svelte'],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                ...['Literal[value=/rgba?\\(/i]', 'TemplateElement[value.raw=/rgba?\\(/i]', 'SvelteLiteral[value=/rgba?\\(/i]'].map((selector) => ({
+                    selector,
+                    message: 'Colors are always hex (#rrggbb), never rgb()/rgba(). Convert separate channels to hex.'
+                }))
+            ]
+        }
     }
 ];
