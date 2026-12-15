@@ -35,13 +35,18 @@
      * the value is not `min` plus a whole number of steps. A stored setting has no reason to be one:
      * the step, the min or the unit can change under a value that was saved long before, and the value
      * prompt below takes any number the user types. Snapping on the way in mirrors what the callers'
-     * `onChange` already does on the way out.
+     * `onChange` already does on the way out. A value that is not a finite number (a `NaN` from the
+     * prompt) falls back to the default, and any other is kept inside `min`..`max`.
      */
     function snapToStep(rawValue: number) {
-        if (!(step > 0) || typeof rawValue !== 'number' || !isFinite(rawValue)) {
-            return rawValue;
+        if (typeof rawValue !== 'number' || !isFinite(rawValue)) {
+            return defaultValue;
         }
-        return Math.min(max, Math.max(min, min + Math.round((rawValue - min) / step) * step));
+        const clamped = Math.min(max, Math.max(min, rawValue));
+        if (!(step > 0)) {
+            return clamped;
+        }
+        return Math.min(max, Math.max(min, min + Math.round((clamped - min) / step) * step));
     }
 
     // let canvas: NativeViewElementNode<CanvasView>;
@@ -68,8 +73,9 @@
                 defaultText: actualValue + ''
             });
             Utils.dismissSoftInput();
-            if (result && !!result.result && result.text.length > 0) {
-                value = snapToStep(parseInt(result.text, 10));
+            const typedValue = result?.result ? parseInt(result.text, 10) : NaN;
+            if (isFinite(typedValue)) {
+                value = snapToStep(typedValue);
                 onChange?.(value);
             }
         } catch (error) {

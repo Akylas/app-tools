@@ -1,11 +1,14 @@
 # Shared agent skills
 
-Skills shared across the apps that consume this submodule. Each consuming app symlinks the ones it
-wants into its own `.claude/skills/`:
+Skills shared across the apps that consume this submodule. Each consuming app symlinks them into its
+own `.claude/skills/` — `yarn sync` does it, or run it by hand (`--list` shows what exists):
 
 ```sh
-ln -s ../../tools/.claude/skills/<name> .claude/skills/<name>
+node ./tools/scripts/link-agents.mjs [--list]
 ```
+
+An app can still override one: a real (non-symlink) `.claude/skills/<name>` is left alone. Other shared
+agent docs (principles, path-scoped rules) are indexed in [`../../agents/README.md`](../../agents/README.md).
 
 Fixing a skill here fixes it for every app at once — which is the point, and also the risk: a change
 here lands in every consumer the next time its submodule pointer moves.
