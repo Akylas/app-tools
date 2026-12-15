@@ -27,7 +27,6 @@
     {translateY}
     verticalAlignment="bottom"
     {...$$restProps}
-    on:tap
     use:conditionalEvent={{ condition: !!longPress, event: 'longPress', callback: longPress }}
 >
     <label color={colorOnSurface} fontSize={14} fontWeight="500" maxLines={2} padding="10 12 10 12" rowSpan={2} {text} verticalTextAlignment="center" />

@@ -19,9 +19,7 @@
     horizontalAlignment="left"
     margin={3}
     rippleColor={colorPrimary}
-    {...$$restProps}
-    on:tap
-    on:longPress>
+    {...$$restProps}>
     <stacklayout horizontalAlignment="center" orientation="horizontal" padding="0 12" verticalAlignment="middle">
         {#if icon}
             <label color={contentColor} fontFamily={iconFontFamily || $fonts.mdi} fontSize={18} text={icon} verticalAlignment="middle" />

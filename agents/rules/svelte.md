@@ -50,7 +50,7 @@ component group, so both syntaxes coexist for a while. Two rules follow:
 | `$: { side effect }` | `$effect(() => {...})`, only for a real side effect |
 | `export let x` | `let { x }: Props = $props()` |
 | `createEventDispatcher`, `on:select` on a component | callback prop `onselect` |
-| `on:tap` on an element | `ontap` attribute |
+| `on:tap` on an element or a component | `ontap` attribute / prop |
 | `<slot>`, `slot=`, `let:item` | `{#snippet}` + `{@render}` |
 | `$$props`, `$$restProps` | `...rest` from `$props()` |
 | `<script context="module">` | `<script module>`, or better a `.ts` file |
@@ -73,6 +73,10 @@ How to write each:
   (`$state`), and a `*.svelte.ts` file for state shared by a few components. Do not use runes in a plain `.ts`.
 - **Props and callbacks.** Type props with a `Props` interface or an inline type. Name a callback after
   the event, lowercase: `onselect`, `onradar`. `$bindable` only when the parent really owns the value.
+- **Native events through a component are plain props.** A component whose root is a native element takes the
+  rest of its props (`...rest`) and spreads them on it: `<IconButton ontap={...} onlongPress={...} />` then needs no
+  dispatcher and no `on:tap` forward. A custom event is a callback prop named after it (`onradar`, `onopen`).
+  Guard a conditional listener with `ontap={enabled ? ontap : undefined}`, not a spread.
 - **Snippets, not slots.** Annotate the parameter of a `<Template>` snippet with its item type
   (`{#snippet children({ item }: TemplateItem<Row>)}`): `item` is `any` otherwise. `<Template let:item>`
   stays allowed until svelte-native's `Template` takes a `children` snippet.

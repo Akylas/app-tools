@@ -305,11 +305,11 @@
                         text={filter}
                         variant="outline"
                         verticalTextAlignment="center"
-                        on:loaded={onTextFieldLoaded}
-                        on:returnPress={blurTextField}
-                        on:textChange={(e) => setFilter(e['value'])} />
+                        onloaded={onTextFieldLoaded}
+                        onreturnPress={blurTextField}
+                        ontextChange={(e) => setFilter(e['value'])} />
 
-                    <IconButton col={1} gray={true} horizontalAlignment="right" isHidden={!filter || filter.length === 0} size={40} text="mdi-close" verticalAlignment="middle" on:tap={clearFilter} />
+                    <IconButton col={1} gray={true} horizontalAlignment="right" isHidden={!filter || filter.length === 0} size={40} text="mdi-close" verticalAlignment="middle" ontap={clearFilter} />
                 </gridlayout>
             </slot>
         {/if}
@@ -333,7 +333,7 @@
                         label={toggle.label}
                         row={Math.floor(index / toggleColumns)}
                         selected={toggle.selected}
-                        on:tap={() => {
+                        ontap={() => {
                             toggle.selected = !toggle.selected;
                             toggles = toggles;
                             onToggle?.(toggle);
@@ -350,8 +350,8 @@
             items={filteredOptions}
             row={2}
             {rowHeight}
-            on:dataPopulated={onDataPopulated}
-            on:loaded={onCollectionLoaded}
+            ondataPopulated={onDataPopulated}
+            onloaded={onCollectionLoaded}
             ios:autoReloadItemOnLayout={autoReloadItemOnLayout}
             ios:contentInsetAdjustmentBehavior={2}>
             <Template key="checkbox" let:item>
@@ -371,7 +371,7 @@
                     {...getRowProps?.(item, 'checkbox')}
                     {...templateProps}
                     onLongPress={getRowLongPress(item)}
-                    on:tap={(event) => onTap(item, event)}>
+                    ontap={(event) => onTap(item, event)}>
                     <checkbox
                         id="checkbox"
                         boxType={item.boxType}
@@ -380,7 +380,7 @@
                         ios:marginRight={10}
                         verticalAlignment="center"
                         {...checkboxProps}
-                        on:checkedChange={(e) => onCheckedChanged(item, e)} />
+                        oncheckedChange={(e) => onCheckedChanged(item, e)} />
                 </svelte:component>
             </Template>
             <Template key="switch" let:item>
@@ -400,8 +400,8 @@
                     {...getRowProps?.(item, 'switch')}
                     {...templateProps}
                     onLongPress={getRowLongPress(item)}
-                    on:tap={(event) => onTap(item, event)}>
-                    <switch id="checkbox" checked={item.value} col={1} marginLeft={10} {...switchProps} on:checkedChange={(e) => onCheckedChanged(item, e)} />
+                    ontap={(event) => onTap(item, event)}>
+                    <switch id="checkbox" checked={item.value} col={1} marginLeft={10} {...switchProps} oncheckedChange={(e) => onCheckedChanged(item, e)} />
                 </svelte:component>
             </Template>
             <Template key="righticon" let:item>
@@ -420,8 +420,8 @@
                     {...getRowProps?.(item, 'righticon')}
                     {...templateProps}
                     onLongPress={getRowLongPress(item)}
-                    on:tap={(event) => onTap(item, event)}>
-                    <mdbutton class="icon-btn" col={1} text={item.rightIcon} variant="text" on:tap={(event) => onRightTap(item, event)} />
+                    ontap={(event) => onTap(item, event)}>
+                    <mdbutton class="icon-btn" col={1} text={item.rightIcon} variant="text" ontap={(event) => onRightTap(item, event)} />
                 </svelte:component>
             </Template>
             <Template key="lefticon" let:item>
@@ -440,7 +440,7 @@
                     {...getRowProps?.(item, 'lefticon')}
                     {...templateProps}
                     onLongPress={getRowLongPress(item)}
-                    on:tap={(event) => onTap(item, event)}>
+                    ontap={(event) => onTap(item, event)}>
                     <slot name="lefticon" {item}>
                         <label
                             col={0}
@@ -472,7 +472,7 @@
                     {...getRowProps?.(item, 'image')}
                     {...templateProps}
                     onLongPress={getRowLongPress(item)}
-                    on:tap={(event) => onTap(item, event)}>
+                    ontap={(event) => onTap(item, event)}>
                     <slot name="image" {item}>
                         <image borderRadius={4} col={0} colorMatrix={item.imageMatrix} marginBottom={5} marginRight={10} marginTop={5} src={item.image} />
                     </slot>
@@ -496,14 +496,14 @@
                     {...getRowProps?.(item, 'checkbox_image')}
                     {...templateProps}
                     onLongPress={getRowLongPress(item)}
-                    on:tap={(event) => onTap(item, event)}>
+                    ontap={(event) => onTap(item, event)}>
                     <checkbox
                         id="checkbox"
                         boxType={item.boxType}
                         checked={item.value}
                         col={item.boxType === 'circle' ? 0 : 2}
                         verticalAlignment="center"
-                        on:checkedChange={(e) => onCheckedChanged(item, e)} />
+                        oncheckedChange={(e) => onCheckedChanged(item, e)} />
                     <image borderRadius={4} col={2} marginBottom={5} marginRight={10 + (item.imageMargin ?? 0)} marginTop={5} src={item.image} stretch="aspectFit" width={item.imageWidth ?? 50} />
                 </svelte:component>
             </Template>
@@ -522,8 +522,8 @@
                     {...getRowProps?.(item, 'default')}
                     {...templateProps}
                     onLongPress={getRowLongPress(item)}
-                    on:rightTap={(event) => onRightTap(item, event)}
-                    on:tap={(event) => onTap(item, event)}></svelte:component>
+                    onrightTap={(event) => onRightTap(item, event)}
+                    ontap={(event) => onTap(item, event)}></svelte:component>
             </Template>
             <Template key="tiles" let:item>
                 {@const tileColumns = item.columns ?? 3}
@@ -541,8 +541,8 @@
                             row={Math.floor(index / tileColumns)}
                             paddingTop={8}
                             rows="auto,*"
-                            on:tap={() => close(tile)}
-                            on:longPress={(event) => onLongPress?.(tile, event)}>
+                            ontap={() => close(tile)}
+                            onlongPress={(event) => onLongPress?.(tile, event)}>
                             <label
                                 backgroundColor={tileIconBackground}
                                 borderRadius={tileIconRadius}
@@ -570,8 +570,8 @@
                             orientation="horizontal"
                             rippleColor={colorPrimary}
                             verticalAlignment="middle"
-                            on:tap={() => close(tile)}
-                            on:longPress={(event) => onLongPress?.(tile, event)}>
+                            ontap={() => close(tile)}
+                            onlongPress={(event) => onLongPress?.(tile, event)}>
                             <label color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} fontSize={18} text={tile.icon} verticalAlignment="middle" />
                             <label color={colorOnSurfaceVariant} fontSize={13} paddingLeft={6} text={tile.title} verticalAlignment="middle" />
                         </stacklayout>

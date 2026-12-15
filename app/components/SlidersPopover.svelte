@@ -55,10 +55,10 @@
             {/if}
             <!-- <label row={1} text={(item.formatter?.(item.min) || item.min) + ''} textAlignment="center" verticalTextAlignment="center" /> -->
             <label col={2} row={1} text={(item.formatter?.(item.value) || item.value) + ''} textAlignment="center" verticalTextAlignment="center" />
-            <slider colSpan={2} maxValue={item.max} minValue={item.min} row={1} stepSize={item.step} value={item.value} on:valueChange={(e) => onValueChange(item, e)} />
+            <slider colSpan={2} maxValue={item.max} minValue={item.min} row={1} stepSize={item.step} value={item.value} onvalueChange={(e) => onValueChange(item, e)} />
 
             {#if item.resetValue !== undefined}
-                <IconButton col={3} color={colorPrimary} marginLeft={10} row={1} small={true} text="mdi-restore" verticalTextAlignment="center" on:tap={() => resetValue(item)} />
+                <IconButton col={3} color={colorPrimary} marginLeft={10} row={1} small={true} text="mdi-restore" verticalTextAlignment="center" ontap={() => resetValue(item)} />
             {/if}
         </gridlayout>
     {/each}

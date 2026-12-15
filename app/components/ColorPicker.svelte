@@ -736,7 +736,7 @@
     <gridlayout padding="16 {HORIZONTAL_PADDING} 16 {HORIZONTAL_PADDING}" row={1} rows="auto,*, auto, auto, auto, auto">
         <!-- <gridlayout backgroundColor={hsvaToHex()} borderRadius="18" height="90" /> -->
 
-        <segmentedbar horizontalAlignment="center" marginBottom={16} selectedIndex={tabs.findIndex((t) => t.id === mode)} on:selectedIndexChanged={onSelectedIndexChanged}>
+        <segmentedbar horizontalAlignment="center" marginBottom={16} selectedIndex={tabs.findIndex((t) => t.id === mode)} onselectedIndexChanged={onSelectedIndexChanged}>
             {#each tabs as tab}
                 <segmentedbaritem title={tab.title} variant="outline" />
             {/each}
@@ -744,23 +744,23 @@
 
         <gridlayout row="1">
             {#if mode === 'grid'}
-                <canvasview bind:this={gridCanvas} borderRadius={10} on:draw={drawGrid} on:touch={onGridTouch} />
+                <canvasview bind:this={gridCanvas} borderRadius={10} ondraw={drawGrid} ontouch={onGridTouch} />
             {/if}
             {#if mode === 'spectrum'}
-                <canvasview bind:this={spectrumCanvas} borderRadius={10} on:draw={drawSpectrum} on:touch={onSpectrumTouch} />
+                <canvasview bind:this={spectrumCanvas} borderRadius={10} ondraw={drawSpectrum} ontouch={onSpectrumTouch} />
             {/if}
             {#if mode === 'hue'}
                 <gridlayout rows="*,auto,auto">
-                    <canvasview bind:this={hvSquare} borderRadius={10} on:draw={drawSvSquare} on:touch={onSvSquareTouch} />
+                    <canvasview bind:this={hvSquare} borderRadius={10} ondraw={drawSvSquare} ontouch={onSvSquareTouch} />
                     <label {...headerProps} row={1} text={lu('hue')} />
-                    <canvasview bind:this={hueBarCanvas} height={SLIDER_HEIGHT} row={2} on:draw={drawHueBar} on:touch={onHueBarTouch} />
+                    <canvasview bind:this={hueBarCanvas} height={SLIDER_HEIGHT} row={2} ondraw={drawHueBar} ontouch={onHueBarTouch} />
                 </gridlayout>
             {/if}
             {#if mode === 'sliders'}
                 <stacklayout verticalAlignment="top">
                     <label {...headerProps} text={lu('red')} />
                     <gridlayout columns="*,auto" rows="auto">
-                        <canvasview bind:this={redCanvas} height={SLIDER_HEIGHT} on:draw={(e) => drawRgbSlider(e, 'r')} on:touch={(e) => setRgb('r', e)} />
+                        <canvasview bind:this={redCanvas} height={SLIDER_HEIGHT} ondraw={(e) => drawRgbSlider(e, 'r')} ontouch={(e) => setRgb('r', e)} />
                         <textfield
                             col={1}
                             keyboardType="number"
@@ -773,11 +773,11 @@
                             verticalAlignment="center"
                             verticalTextAlignment="middle"
                             width={56}
-                            on:textChange={(event) => onChannelTextChange('r', event)} />
+                            ontextChange={(event) => onChannelTextChange('r', event)} />
                     </gridlayout>
                     <label {...headerProps} text={lu('green')} />
                     <gridlayout columns="*,auto" rows="auto">
-                        <canvasview bind:this={greenCanvas} height={SLIDER_HEIGHT} on:draw={(e) => drawRgbSlider(e, 'g')} on:touch={(e) => setRgb('g', e)} />
+                        <canvasview bind:this={greenCanvas} height={SLIDER_HEIGHT} ondraw={(e) => drawRgbSlider(e, 'g')} ontouch={(e) => setRgb('g', e)} />
                         <textfield
                             col={1}
                             keyboardType="number"
@@ -790,11 +790,11 @@
                             verticalAlignment="center"
                             verticalTextAlignment="middle"
                             width={56}
-                            on:textChange={(event) => onChannelTextChange('g', event)} />
+                            ontextChange={(event) => onChannelTextChange('g', event)} />
                     </gridlayout>
                     <label {...headerProps} text={lu('blue')} />
                     <gridlayout columns="*,auto" rows="auto">
-                        <canvasview bind:this={blueCanvas} height={SLIDER_HEIGHT} on:draw={(e) => drawRgbSlider(e, 'b')} on:touch={(e) => setRgb('b', e)} />
+                        <canvasview bind:this={blueCanvas} height={SLIDER_HEIGHT} ondraw={(e) => drawRgbSlider(e, 'b')} ontouch={(e) => setRgb('b', e)} />
                         <textfield
                             col={1}
                             keyboardType="number"
@@ -807,7 +807,7 @@
                             verticalAlignment="center"
                             verticalTextAlignment="middle"
                             width={56}
-                            on:textChange={(event) => onChannelTextChange('b', event)} />
+                            ontextChange={(event) => onChannelTextChange('b', event)} />
                     </gridlayout>
                 </stacklayout>
             {/if}
@@ -815,7 +815,7 @@
 
         <stacklayout row={2} visibility={alphaSupport ? 'visible' : 'collapse'}>
             <label {...headerProps} text={lu('opacity')} />
-            <canvasview bind:this={alphaCanvas} height={SLIDER_HEIGHT} on:draw={drawAlphaSlider} on:touch={onAlphaTouch} />
+            <canvasview bind:this={alphaCanvas} height={SLIDER_HEIGHT} ondraw={drawAlphaSlider} ontouch={onAlphaTouch} />
         </stacklayout>
 
         <gridlayout columns="auto,*" marginBottom={10} marginTop={10} row={4} rows="*,auto">
@@ -828,8 +828,8 @@
                                 height={SAVED_THUMB_RADIUS * 2}
                                 visibility={item[index] ? 'visible' : 'collapse'}
                                 width={SAVED_THUMB_RADIUS * 2}
-                                on:draw={(e) => drawSavedColor(e, item[index])}
-                                on:tap={(e) => onDrawSavedColorTapped(e, item[index])} />
+                                ondraw={(e) => drawSavedColor(e, item[index])}
+                                ontap={(e) => onDrawSavedColorTapped(e, item[index])} />
                         {/each}
                     </wraplayout>
                 </Template>
@@ -847,9 +847,9 @@
         </gridlayout>
         <stacklayout row={5}>
             <gridlayout columns="*,auto">
-                <textfield error={hexInvalid ? lc('invalid_color') : null} hint={lc('color_hex_hint')} text={hexText} variant="outline" on:textChange={onHexChange} />
+                <textfield error={hexInvalid ? lc('invalid_color') : null} hint={lc('color_hex_hint')} text={hexText} variant="outline" ontextChange={onHexChange} />
 
-                <mdbutton col={1} text={lc('select')} verticalAlignment="center" on:tap={(e) => closeBottomSheet(currentColor)} />
+                <mdbutton col={1} text={lc('select')} verticalAlignment="center" ontap={(e) => closeBottomSheet(currentColor)} />
             </gridlayout>
         </stacklayout>
     </gridlayout>

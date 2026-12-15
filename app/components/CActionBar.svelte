@@ -88,7 +88,7 @@
         use:conditionalEvent={{ condition: !!onTitleTap, event: 'tap', callback: onTitleTap }} />
     <stacklayout col={0} orientation="horizontal">
         <slot name="left" />
-        <mdbutton class={'actionBarButton ' + clazz} defaultVisualState={buttonsDefaultVisualState} text={menuIcon} variant="text" visibility={menuIconVisibility} on:tap={onMenuIcon} />
+        <mdbutton class={'actionBarButton ' + clazz} defaultVisualState={buttonsDefaultVisualState} text={menuIcon} variant="text" visibility={menuIconVisibility} ontap={onMenuIcon} />
     </stacklayout>
     <stacklayout col={2} orientation="horizontal">
         <slot />

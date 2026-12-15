@@ -110,9 +110,9 @@
         placeholder={lc('search')}
         returnKeyType="search"
         variant="outline"
-        on:loaded={padClearButton}
-        on:returnPress={blurTextField}
-        on:textChange={(e) => onTextChanged(e['value'])}
+        onloaded={padClearButton}
+        onreturnPress={blurTextField}
+        ontextChange={(e) => onTextChanged(e['value'])}
     />
     <mdbutton
         class="actionBarButton"
@@ -123,5 +123,5 @@
         variant="text"
         visibility={filter?.length > 0 ? 'visible' : 'hidden'}
         width={40}
-        on:tap={() => clearSearch(true, hideOnClear)} />
+        ontap={() => clearSearch(true, hideOnClear)} />
 </gridlayout>

@@ -136,7 +136,7 @@
         text={subtitle}
         verticalTextAlignment="center"
         visibility={subtitle && subtitle.length > 0 ? 'visible' : 'collapse'} />
-    <label col={2} color={colorOnSurface} fontSize={valueFontSize * $fontScale} text={valueFormatter(actualValue)} textAlignment="right" verticalTextAlignment="center" on:tap={promptForValue} />
+    <label col={2} color={colorOnSurface} fontSize={valueFontSize * $fontScale} text={valueFormatter(actualValue)} textAlignment="right" verticalTextAlignment="center" ontap={promptForValue} />
     <gridLayout colSpan={3} columns="auto,*,auto,auto" row={2}>
         <label col={2} color={colorOnSurface} fontSize={valueFontSize * $fontScale} text={formatter(max)} textAlignment="right" verticalTextAlignment="center" />
         <label color={colorOnSurface} fontSize={valueFontSize * $fontScale} text={formatter(min)} verticalTextAlignment="center" />
@@ -148,7 +148,7 @@
             stepSize={step}
             value={actualValue}
             verticalAlignment="bottom"
-            on:valueChange={onValueChange} />
-        <IconButton col={3} color={colorPrimary} isVisible={showResetButton} marginLeft={10} small={true} text="mdi-restore" verticalTextAlignment="center" on:tap={(e) => (value = defaultValue)} />
+            onvalueChange={onValueChange} />
+        <IconButton col={3} color={colorPrimary} isVisible={showResetButton} marginLeft={10} small={true} text="mdi-restore" verticalTextAlignment="center" ontap={(e) => (value = defaultValue)} />
     </gridLayout>
 </gridlayout>

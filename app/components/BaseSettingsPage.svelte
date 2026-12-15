@@ -548,9 +548,9 @@
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     {...getItemProps?.(item)}
-                    on:longPress={(event) => onItemLongPress?.(item, event)}
-                    on:tap={(event) => handleItemTap(item, event)}>
-                    <switch id="checkbox" checked={item.value} col={1} marginLeft={10} verticalAlignment="center" on:checkedChange={(e) => handleOnCheckBox(item, e)} />
+                    onlongPress={(event) => onItemLongPress?.(item, event)}
+                    ontap={(event) => handleItemTap(item, event)}>
+                    <switch id="checkbox" checked={item.value} col={1} marginLeft={10} verticalAlignment="center" oncheckedChange={(e) => handleOnCheckBox(item, e)} />
                 </ListItemAutoSize>
             </Template>
 
@@ -559,9 +559,9 @@
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     {...getItemProps?.(item)}
-                    on:longPress={(event) => onItemLongPress?.(item, event)}
-                    on:tap={(event) => handleItemTap(item, event)}>
-                    <checkbox id="checkbox" checked={item.value} col={1} on:checkedChange={(e) => handleOnCheckBox(item, e)} />
+                    onlongPress={(event) => onItemLongPress?.(item, event)}
+                    ontap={(event) => handleItemTap(item, event)}>
+                    <checkbox id="checkbox" checked={item.value} col={1} oncheckedChange={(e) => handleOnCheckBox(item, e)} />
                 </ListItemAutoSize>
             </Template>
 
@@ -571,9 +571,9 @@
                     {...itemProps}
                     showBottomLine={false}
                     {...getItemProps?.(item)}
-                    on:longPress={(event) => onItemLongPress?.(item, event)}
-                    on:tap={(event) => handleItemTap(item, event)}>
-                    <IconButton col={1} text={item.rightBtnIcon} on:tap={(event) => handleRightIconTap(item, event)} />
+                    onlongPress={(event) => onItemLongPress?.(item, event)}
+                    ontap={(event) => handleItemTap(item, event)}>
+                    <IconButton col={1} text={item.rightBtnIcon} ontap={(event) => handleRightIconTap(item, event)} />
                 </ListItemAutoSize>
             </Template>
 
@@ -585,8 +585,8 @@
                     mainCol={1}
                     showBottomLine={false}
                     {...getItemProps?.(item)}
-                    on:longPress={(event) => onItemLongPress?.(item, event)}
-                    on:tap={(event) => handleItemTap(item, event)}>
+                    onlongPress={(event) => onItemLongPress?.(item, event)}
+                    ontap={(event) => handleItemTap(item, event)}>
                     {#if leftIconClass}
                         <label class={leftIconClass} col={0} text={item.icon} {...getLeftIconProps?.(item)} />
                     {:else}
@@ -601,8 +601,8 @@
                     {...itemProps}
                     showBottomLine={false}
                     {...getItemProps?.(item)}
-                    on:longPress={(event) => onItemLongPress?.(item, event)}
-                    on:tap={(event) => handleItemTap(item, event)} />
+                    onlongPress={(event) => onItemLongPress?.(item, event)}
+                    ontap={(event) => handleItemTap(item, event)} />
             </Template>
 
             <slot />
@@ -612,7 +612,7 @@
             <CActionBar canGoBack modalWindow={showSearch} onGoBack={showSearch ? () => hideSearchBar() : null} {title}>
                 <slot name="actionBarButtons" />
                 {#if searchEnabled}
-                    <mdbutton class="actionBarButton" text="mdi-magnify" variant="text" on:tap={() => showSearchBar()} />
+                    <mdbutton class="actionBarButton" text="mdi-magnify" variant="text" ontap={() => showSearchBar()} />
                 {/if}
                 <ActionBarSearch bind:this={search} slot="center" {refresh} bind:visible={showSearch} />
             </CActionBar>

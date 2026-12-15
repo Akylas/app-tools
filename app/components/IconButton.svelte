@@ -115,8 +115,7 @@
         visibility={isVisible ? 'visible' : isHidden ? 'hidden' : 'collapse'}
         width={width || size}
         {...$$restProps}
-        on:draw={onCanvasDraw}
-        on:tap
+        ondraw={onCanvasDraw}
         use:conditionalEvent={{ condition: !!actualLongPress, event: 'longPress', callback: actualLongPress }} />
 {:else}
     <mdbutton
@@ -138,8 +137,6 @@
         fontSize={scaled(fontSize ? fontSize : small ? 16 : 24, sizeScale)}
         height={scaled(height || size, sizeScale)}
         width={scaled(width || size, sizeScale)}
-        on:tap
-        on:loaded
-        on:longPress={actualLongPress}
+        onlongPress={actualLongPress}
         use:conditionalEvent={{ condition: !!actualLongPress, event: 'longPress', callback: actualLongPress }} />
 {/if}
