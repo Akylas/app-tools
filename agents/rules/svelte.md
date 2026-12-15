@@ -44,7 +44,7 @@ component group, so both syntaxes coexist for a while. Two rules follow:
   (syntax-only, cheap) against `eslint-suppressions.json`. A new violation fails, and so does a fixed one
   that is still listed: after migrating a file run `yarn lint:ratchet --prune-suppressions` and commit it.
 
-| Legacy (flagged by `legacy-svelte/*`) | Use |
+| Legacy (flagged by `svelte-native/*`, the plugin of `@nativescript-community/svelte-native/eslint`) | Use |
 | --- | --- |
 | `$: value = ...` | `const value = $derived(...)` (`$derived.by` for a block) |
 | `$: { side effect }` | `$effect(() => {...})`, only for a real side effect |

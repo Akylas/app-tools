@@ -3,13 +3,15 @@
 //   lint:    eslint -c eslint.ratchet.config.mjs --suppressions-location eslint-suppressions.json app map
 //   shrink:  add --prune-suppressions after fixing violations
 //   accept:  add --suppress-all (only when adding a rule, never to hide a new violation)
+import { createRequire } from 'node:module';
 import { globalIgnores } from 'eslint/config';
 import eslintPluginSvelte from 'eslint-plugin-svelte';
 import svelteParser from 'svelte-eslint-parser';
 import tseslint from 'typescript-eslint';
-import legacySvelte from './eslint.legacy-svelte.mjs';
 
-const legacyRules = Object.fromEntries(Object.keys(legacySvelte.rules).map((name) => [`legacy-svelte/${name}`, 'error']));
+// the rules ship with svelte-native (CommonJS, like its preprocessor)
+const svelteNativeEslint = createRequire(import.meta.url)('@nativescript-community/svelte-native/eslint');
+const legacyRules = Object.fromEntries(Object.keys(svelteNativeEslint.rules).map((name) => [`svelte-native/${name}`, 'error']));
 
 export default [
     { linterOptions: { reportUnusedDisableDirectives: 'off' } },
@@ -26,7 +28,7 @@ export default [
     },
     {
         files: ['**/*.svelte'],
-        plugins: { svelte: eslintPluginSvelte, 'legacy-svelte': legacySvelte },
+        plugins: { svelte: eslintPluginSvelte, 'svelte-native': svelteNativeEslint },
         languageOptions: { parser: svelteParser, parserOptions: { parser: tseslint.parser }, sourceType: 'module' },
         rules: {
             ...legacyRules,
