@@ -21,11 +21,17 @@ declare module 'svelte/internal' {
     export function get_current_component();
     export function flush(): void;
 }
-type MultiPlatform<T> = T & {
-    [K in keyof T as `ios:${K}`]: T[K];
-} & {
-    [K in keyof T as `android:${K}`]: T[K];
+// svelte 5 lowercases the attributes of a lowercase element (`fontSize` is checked as `fontsize`)
+type WithLowercase<T> = T & {
+    [K in keyof T as Lowercase<K & string>]: T[K];
 };
+type MultiPlatform<T> = WithLowercase<T> &
+    WithLowercase<{
+        [K in keyof T as `ios:${K & string}`]: T[K];
+    }> &
+    WithLowercase<{
+        [K in keyof T as `android:${K & string}`]: T[K];
+    }>;
 
 declare namespace svelteNative.JSX {
     type Override<What, With> = Omit<What, keyof With> & With;
