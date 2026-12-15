@@ -264,7 +264,7 @@ export default [
             'no-undef': 'off',
             'svelte/require-each-key': 'off',
             'svelte/no-reactive-reassign': 'off',
-            'svelte/sort-attributes': 'warn',
+            'svelte/sort-attributes': 'off',
             'svelte/no-inner-declarations': 'off',
             'svelte/valid-compile': [
                 'error',
