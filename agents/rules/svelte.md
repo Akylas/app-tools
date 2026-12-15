@@ -48,7 +48,7 @@ component group, so both syntaxes coexist for a while. Two rules follow:
 | --- | --- |
 | `$: value = ...` | `const value = $derived(...)` (`$derived.by` for a block) |
 | `$: { side effect }` | `$effect(() => {...})`, only for a real side effect |
-| `export let x` | `let { x }: Props = $props()` |
+| `export let x` | `const { x }: Props = $props()` |
 | `createEventDispatcher`, `on:select` on a component | callback prop `onselect` |
 | `on:tap` on an element or a component | `ontap` attribute / prop |
 | `<slot>`, `slot=`, `let:item` | `{#snippet}` + `{@render}` |
@@ -62,7 +62,7 @@ How to write each:
 - **A value is `$derived`, never an `$effect` that assigns state.** `$derived` only notifies when the
   value really changed, so an `$effect` that reads it re-runs less than the old `$:` block did.
 - **Split a `$:` block that computes a value and also acts.** Compute with `$derived`, then act in an
-  `$effect` that reads the derived value (`topHeight; collectionView?.nativeView?.refresh();`). An
+  `$effect` that reads the derived value (`void topHeight; collectionView?.nativeView?.refresh();`). An
   `$effect` must read what it depends on: with no read, it runs once.
 - **`$effect` is for side effects only** (native calls, timers, listeners). Return the cleanup.
 - **Narrow store subscription:** `const { colorX } = $derived($colors)` replaces
@@ -72,7 +72,7 @@ How to write each:
   read them with `get()`. Read them in components with `$store`. Use runes for state a component owns
   (`$state`), and a `*.svelte.ts` file for state shared by a few components. Do not use runes in a plain `.ts`.
 - **Props and callbacks.** Type props with a `Props` interface or an inline type. Name a callback after
-  the event, lowercase: `onselect`, `onradar`. `$bindable` only when the parent really owns the value.
+  the event, lowercase: `onselect`, `onradar`. `$bindable` only when the parent really owns the value. Destructure `$props()` with `const` (ESLint `prefer-const`); `let` only for a prop the component reassigns or binds.
 - **Native events through a component are plain props.** A component whose root is a native element takes the
   rest of its props (`...rest`) and spreads them on it: `<IconButton ontap={...} onlongPress={...} />` then needs no
   dispatcher and no `on:tap` forward. A custom event is a callback prop named after it (`onradar`, `onopen`).
