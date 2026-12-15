@@ -33,6 +33,56 @@ Writing svelte 4 that is *cheap to migrate later* is still worth it, and costs n
 - Avoid `$$restProps` in hot components; it invalidates every attribute when any prop changes.
 - Avoid `<svelte:options accessors />` where a plain prop or an exported function would do.
 
+## Svelte 5 (runes)
+
+Applies when svelte is 5.x. The app is migrated in legacy mode first and then component group by
+component group, so both syntaxes coexist for a while. Two rules follow:
+
+- **Touching a component migrates it.** Never add legacy syntax to new code, and never leave a file
+  half-migrated: a component either uses runes or does not.
+- **The ratchet only goes down.** `yarn lint:ratchet` runs [`eslint.ratchet.config.mjs`](../../eslint.ratchet.config.mjs)
+  (syntax-only, cheap) against `eslint-suppressions.json`. A new violation fails, and so does a fixed one
+  that is still listed: after migrating a file run `yarn lint:ratchet --prune-suppressions` and commit it.
+
+| Legacy (flagged by `legacy-svelte/*`) | Use |
+| --- | --- |
+| `$: value = ...` | `const value = $derived(...)` (`$derived.by` for a block) |
+| `$: { side effect }` | `$effect(() => {...})`, only for a real side effect |
+| `export let x` | `let { x }: Props = $props()` |
+| `createEventDispatcher`, `on:select` on a component | callback prop `onselect` |
+| `on:tap` on an element | `ontap` attribute |
+| `<slot>`, `slot=`, `let:item` | `{#snippet}` + `{@render}` |
+| `$$props`, `$$restProps` | `...rest` from `$props()` |
+| `<script context="module">` | `<script module>`, or better a `.ts` file |
+| `<svelte:component this={x}>` | `<X />` |
+| `beforeUpdate`, `afterUpdate` | `$effect.pre`, `$effect` |
+
+How to write each:
+
+- **A value is `$derived`, never an `$effect` that assigns state.** `$derived` only notifies when the
+  value really changed, so an `$effect` that reads it re-runs less than the old `$:` block did.
+- **Split a `$:` block that computes a value and also acts.** Compute with `$derived`, then act in an
+  `$effect` that reads the derived value (`topHeight; collectionView?.nativeView?.refresh();`). An
+  `$effect` must read what it depends on: with no read, it runs once.
+- **`$effect` is for side effects only** (native calls, timers, listeners). Return the cleanup.
+- **Narrow store subscription:** `const { colorX } = $derived($colors)` replaces
+  `let { colorX } = $colors; $: ({ colorX } = $colors)`. Each field is its own derived, so a change to
+  another field does not touch it.
+- **Stores stay for app-wide state** (units, theme, window insets): plain `.ts`, services and workers
+  read them with `get()`. Read them in components with `$store`. Use runes for state a component owns
+  (`$state`), and a `*.svelte.ts` file for state shared by a few components. Do not use runes in a plain `.ts`.
+- **Props and callbacks.** Type props with a `Props` interface or an inline type. Name a callback after
+  the event, lowercase: `onselect`, `onradar`. `$bindable` only when the parent really owns the value.
+- **Snippets, not slots.** Annotate the parameter of a `<Template>` snippet with its item type
+  (`{#snippet children({ item }: TemplateItem<Row>)}`): `item` is `any` otherwise. `<Template let:item>`
+  stays allowed until svelte-native's `Template` takes a `children` snippet.
+- **Module logic goes to `.ts`.** A `.svelte` file cannot be imported by tests; a `<script module>` is only for
+  a tiny type or constant used by that component alone.
+- **Keyed `{#each}`.** `svelte/require-each-key` is on: key by a stable id, not the index.
+
+The ratchet also counts three TypeScript rules from [`principles.md`](../principles.md): no `!`, no `as`
+casts (`as const` is fine), no single-letter names.
+
 ## Reactivity and rendering cost
 
 NativeScript renders **real native views** — there is no virtual DOM to absorb sloppy invalidation, so
@@ -43,7 +93,8 @@ a wasted update is a real layout/draw pass.
   invalidating a canvas or relayouting a list, every unrelated dependency tick pays for a full redraw.
   Build such lists from `derived` stores keyed on what actually matters.
 - The narrow-subscription idiom `let { colorX } = $store; $: ({ colorX } = $store);` exists to avoid
-  re-running everything when one field of a big store object changes. Keep it where you find it.
+  re-running everything when one field of a big store object changes. Keep it where you find it on
+  svelte 4; on svelte 5 write `const { colorX } = $derived($store)`.
 - Prefer `visibility="collapse"` over conditional blocks for things that toggle frequently — remounting
   a native view is far more expensive than hiding it. Conversely, use `{#if}` for genuinely rare or
   heavy subtrees so they are never constructed.
@@ -105,7 +156,7 @@ Views, layers, datasources, decoders, bitmaps and listeners are backed by native
 
 ## Review checklist
 
-- [ ] No runes / svelte-5-only syntax when the project is on svelte 4
+- [ ] No runes / svelte-5-only syntax when the project is on svelte 4; no new legacy syntax when it is on svelte 5 (`yarn lint:ratchet`)
 - [ ] No side-effecting `$:` block that writes back to its own dependency
 - [ ] Every `console.log` gated behind the debug flag
 - [ ] Every `on(...)`/listener registration has a matching removal on destroy
