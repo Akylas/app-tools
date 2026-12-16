@@ -15,7 +15,7 @@ import type LoadingIndicator__SvelteComponent_ from '@shared/components/LoadingI
 import LoadingIndicator from '@shared/components/LoadingIndicator.svelte';
 import type OptionSelect__SvelteComponent_ from '@shared/components/OptionSelect.svelte';
 import { showError } from '@shared/utils/showError';
-import type { ComponentProps, SvelteComponent } from 'svelte';
+import type { Component, ComponentProps, SvelteComponent } from 'svelte';
 import { get } from 'svelte/store';
 import { colors, screenWidthDips } from '~/variables';
 import { navigate } from '@shared/utils/svelte/ui';
@@ -28,7 +28,7 @@ export interface ComponentInstanceInfo<T extends ViewBase = View, U = SvelteComp
     viewInstance: U;
 }
 // svelte-native mounts the component the Svelte 4 or the Svelte 5 way; the instance has `$destroy` on both
-export function resolveComponentElement<T>(viewSpec: typeof SvelteComponent<T>, props?: T): ComponentInstanceInfo<any, any> {
+export function resolveComponentElement<T>(viewSpec: Component<any> | typeof SvelteComponent<T>, props?: T): ComponentInstanceInfo<any, any> {
     return svelteResolveComponentElement(viewSpec as any, props) as ComponentInstanceInfo<any, any>;
 }
 
