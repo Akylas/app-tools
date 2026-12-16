@@ -1,6 +1,7 @@
-<script context="module" lang="ts">
+<script module lang="ts">
     import { Align, Canvas, CanvasView, Paint } from '@nativescript-community/ui-canvas';
     import { conditionalEvent } from '@shared/utils/svelte/ui';
+    import type { Snippet } from 'svelte';
     import { colors, fontScale, fonts } from '~/variables';
     import type { IListItem } from './ListItem';
     const linePaint = new Paint();
@@ -11,86 +12,83 @@
 </script>
 
 <script lang="ts">
+    interface Props {
+        showBottomLine?: boolean;
+        item: IListItem;
+        fontSize?: number;
+        fontWeight?: any;
+        subtitleFontSize?: number;
+        columns?: string;
+        mainCol?: number;
+        extraPaddingLeft?: number;
+        /** Top and bottom padding of the text; `null` keeps the default one. */
+        verticalPadding?: number;
+        /** Where the bottom line starts. */
+        lineInset?: number;
+        /** A trailing glyph, e.g. a chevron on a row that opens a page. */
+        chevron?: string;
+        /** Multiplies the title font size into its line height; `null` leaves the line height alone. */
+        lineHeightFactor?: number;
+        onLinkTap?: (event) => void;
+        onLongPress?: (...args) => void;
+        /** Calls `onLongPress(item, event)` and ignores `item.onLongPress`, instead of `(item.onLongPress || onLongPress)(event)`. */
+        longPressWithItem?: boolean;
+        onDraw?: (item: IListItem, event: { canvas: Canvas; object: CanvasView }) => void;
+        /** Drawn before the labels, so it is under them. */
+        leading?: Snippet;
+        children?: Snippet;
+        [key: string]: any;
+    }
+    const {
+        chevron = null,
+        children,
+        columns = '*,auto',
+        extraPaddingLeft = 0,
+        fontSize = 21,
+        fontWeight = 'normal',
+        item,
+        leading,
+        lineHeightFactor = 1.3,
+        lineInset = 20,
+        longPressWithItem = false,
+        mainCol = 0,
+        onDraw = null,
+        onLinkTap = null,
+        onLongPress = null,
+        showBottomLine = false,
+        subtitleFontSize = 15,
+        verticalPadding = null,
+        ...rest
+    }: Props = $props();
+
     // technique for only specific properties to get updated on store change
-    let { colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimary } = $colors;
-    $: ({ colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimary } = $colors);
+    const { colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimary } = $derived($colors);
 
-    $: linePaint.color = colorOutlineVariant;
+    $effect.pre(() => {
+        linePaint.color = colorOutlineVariant;
+    });
 
-    $: color = typeof item.color === 'function' ? item['color'](item) : item.color;
-    export let showBottomLine: boolean = false;
-    // export let iconFontSize: number = 24;
-    export let item: IListItem;
-    export let fontSize: number = 21;
-    export let fontWeight: any = 'normal';
-    export let subtitleFontSize: number = 15;
-    export let columns: string = '*,auto';
-    export let mainCol = 0;
-    export let extraPaddingLeft = 0;
-    /** Top and bottom padding of the text; `null` keeps the default one. */
-    export let verticalPadding: number = null;
-    /** Where the bottom line starts. */
-    export let lineInset = 20;
-    /** A trailing glyph, e.g. a chevron on a row that opens a page. */
-    export let chevron: string = null;
-    /** Multiplies the title font size into its line height; `null` leaves the line height alone. */
-    export let lineHeightFactor: number = 1.3;
-    export let onLinkTap: (event) => void = null;
-    export let onLongPress: (...args) => void = null;
-    /** Calls `onLongPress(item, event)` and ignores `item.onLongPress`, instead of `(item.onLongPress || onLongPress)(event)`. */
-    export let longPressWithItem = false;
-    export let onDraw: (item: IListItem, event: { canvas: Canvas; object: CanvasView }) => void = null;
+    const color = $derived(typeof item.color === 'function' ? item.color(item) : item.color);
 
     function draw(event: { canvas: Canvas; object: CanvasView }) {
         const canvas = event.canvas;
-        const h = canvas.getHeight();
-        const w = canvas.getWidth();
+        const height = canvas.getHeight();
+        const width = canvas.getWidth();
 
         if (item.showBottomLine || showBottomLine) {
-            event.canvas.drawLine(lineInset, h - 1, w, h - 1, linePaint);
+            event.canvas.drawLine(lineInset, height - 1, width, height - 1, linePaint);
         }
         if (chevron) {
             chevronPaint.fontFamily = $fonts.mdi;
             chevronPaint.color = colorOnSurfaceVariant;
             const { ascent, descent } = chevronPaint.getFontMetrics();
-            canvas.drawText(chevron, w - 16, h / 2 - (ascent + descent) / 2, chevronPaint);
+            canvas.drawText(chevron, width - 16, height / 2 - (ascent + descent) / 2, chevronPaint);
         }
-        // if (leftIcon) {
-        //     const fontSize = iconFontSize * $fontScale;
-        //     iconPaint.textSize = fontSize;
-        //     iconPaint.color = titleColor || color || colorOnSurface;
-        //     iconPaint.fontFamily = leftIconFonFamily;
-        //     const staticLayout = new StaticLayout(leftIcon, iconPaint, leftColumn, LayoutAlignment.ALIGN_CENTER, 1, 0, true);
-        //     canvas.translate(6, h / 2 - staticLayout.getHeight() / 2);
-        //     // canvas.drawRect(0,0,leftColumn,  staticLayout.getHeight(), iconPaint);
-        //     staticLayout.draw(canvas);
-        // }
         (item.onDraw || onDraw)?.(item, event);
     }
 
-    $: addedPadding = verticalPadding ?? (item.subtitle?.length > 0 ? 6 : 10) + (__ANDROID__ ? 8 : 12);
+    const addedPadding = $derived(verticalPadding ?? (item.subtitle?.length > 0 ? 6 : 10) + (__ANDROID__ ? 8 : 12));
 </script>
-
-<!-- <gridlayout>
-    <gridlayout {columns} rippleColor={colorOnSurface} on:tap={(event) => dispatch('tap', event)} {...$$restProps} padding="10 16 10 16">
-        <canvaslabel col={mainCol} color={titleColor} on:draw={onDraw}>
-            <cgroup paddingBottom={subtitle ? 10 : 0} verticalAlignment="middle">
-                <cspan
-                    fontFamily={leftIconFonFamily}
-                    fontSize={iconFontSize * $fontScale}
-                    paddingLeft="10"
-                    text={leftIcon}
-                    visibility={leftIcon ? 'visible' : 'hidden'}
-                    width={iconFontSize * 2} />
-            </cgroup>
-            <cgroup paddingLeft={(leftIcon ? iconFontSize * 2 : 0) + extraPaddingLeft} textAlignment="left" verticalAlignment="middle">
-                <cspan fontSize={fontSize * $fontScale} {fontWeight} text={title} />
-                <cspan color={subtitleColor} fontSize={subtitleFontSize * $fontScale} text={subtitle ? '\n' + subtitle : ''} visibility={subtitle ? 'visible' : 'hidden'} />
-            </cgroup>
-        </canvaslabel>
-        <slot />
-    </gridlayout>
-</gridlayout> -->
 
 <canvasview
     accessibilityHidden={true}
@@ -103,7 +101,7 @@
         event: 'longPress',
         callback: longPressWithItem ? (event) => onLongPress(item, event) : item.onLongPress || onLongPress
     }}
-    {...$$restProps}>
+    {...rest}>
     <!-- <label
         fontFamily={leftIconFonFamily}
         fontSize={iconFontSize}
@@ -113,7 +111,7 @@
         visibility={!!leftIcon ? 'visible' : 'collapse'}
         width={iconFontSize * 2} /> -->
     <!-- before the labels, so it draws under them -->
-    <slot name="leading" />
+    {@render leading?.()}
     <label
         col={mainCol}
         color={item.titleColor || color || colorOnSurface}
@@ -127,7 +125,7 @@
         text={item.text}
         textWrap={true}
         verticalTextAlignment="center"
-        {...item.titleProps || $$restProps?.titleProps}
+        {...item.titleProps || rest.titleProps}
         use:conditionalEvent={{ condition: !!(item.onLinkTap || onLinkTap), event: 'linkTap', callback: item.onLinkTap || onLinkTap }}>
         <cspan fontSize={fontSize * $fontScale} {...lineHeightFactor ? { lineHeight: fontSize * $fontScale * lineHeightFactor } : {}} text={item.title || item.name} />
         <cspan color={item.subtitleColor || colorOnSurfaceVariant} fontSize={(item.subtitleFontSize || subtitleFontSize) * $fontScale} text={item.subtitle ? '\n' + item.subtitle : null} />
@@ -145,5 +143,5 @@
         textAlignment="right"
         verticalAlignment="middle"
         visibility={!!item.rightValue ? 'visible' : 'collapse'} />
-    <slot />
+    {@render children?.()}
 </canvasview>

@@ -1,37 +1,68 @@
 <script lang="ts">
-    import { CoreTypes, Frame } from '@nativescript/core';
+    import { Frame } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { closeModal, conditionalEvent, fade, goBack } from '@shared/utils/svelte/ui';
+    import type { Snippet } from 'svelte';
     import { onMount } from 'svelte';
     import { windowInset } from '~/variables';
 
-    export let title: string = null;
-    export let showMenuIcon: boolean = false;
-    export let canGoBack: boolean = false;
-    export let forceCanGoBack: boolean = false;
-    export let modalWindow: boolean = false;
-    export let disableBackButton: boolean = false;
-    export let labelsDefaultVisualState = null;
-    export let buttonsDefaultVisualState = null;
-    export let clazz: string = '';
-    export let onGoBack: Function = null;
-    /** Called by the close button of a `modalWindow` instead of closing the modal. */
-    export let onClose: Function = null;
-    export let onTitleTap: Function = null;
-    /** Adds the top window inset as a margin on Android; turn off to handle the inset with a `paddingTop`. */
-    export let useInsetMargin = true;
-    /** The `lineBreak` of the title; `null` leaves it alone. */
-    export let titleLineBreak: string = 'end';
-    /** Listens to taps, so they do not reach the views under the bar. */
-    export let blockTouches = false;
-    let menuIcon: string;
-    let menuIconVisible: boolean = false;
-    let menuIconVisibility: CoreTypes.VisibilityType;
-    let paddingLeft = 16;
+    interface Props {
+        title?: string;
+        showMenuIcon?: boolean;
+        canGoBack?: boolean;
+        forceCanGoBack?: boolean;
+        modalWindow?: boolean;
+        disableBackButton?: boolean;
+        labelsDefaultVisualState?: string;
+        buttonsDefaultVisualState?: string;
+        clazz?: string;
+        onGoBack?: () => void;
+        /** Called by the close button of a `modalWindow` instead of closing the modal. */
+        onClose?: () => void;
+        onTitleTap?: (event) => void;
+        /** Adds the top window inset as a margin on Android; turn off to handle the inset with a `paddingTop`. */
+        useInsetMargin?: boolean;
+        /** The `lineBreak` of the title; `null` leaves it alone. */
+        titleLineBreak?: string;
+        /** Listens to taps, so they do not reach the views under the bar. */
+        blockTouches?: boolean;
+        titleProps?: object;
+        children?: Snippet;
+        left?: Snippet;
+        center?: Snippet;
+        bottom?: Snippet;
+        [key: string]: any;
+    }
+    const {
+        blockTouches = false,
+        bottom,
+        buttonsDefaultVisualState = null,
+        canGoBack: canGoBackProp = false,
+        center,
+        children,
+        clazz = '',
+        disableBackButton = false,
+        forceCanGoBack = false,
+        labelsDefaultVisualState = null,
+        left,
+        modalWindow = false,
+        onClose = null,
+        onGoBack = null,
+        onTitleTap = null,
+        showMenuIcon = false,
+        title = null,
+        titleLineBreak = 'end',
+        titleProps,
+        useInsetMargin = true,
+        ...rest
+    }: Props = $props();
+
+    let hasHistory = $state(false);
+    const canGoBack = $derived(hasHistory || canGoBackProp);
 
     onMount(() => {
         const frame = Frame.topmost();
-        canGoBack = frame?.canGoBack() || !!frame?.currentEntry;
+        hasHistory = frame?.canGoBack() || !!frame?.currentEntry;
     });
     function onMenuIcon() {
         try {
@@ -50,16 +81,8 @@
             showError(error);
         }
     }
-    $: {
-        if (modalWindow) {
-            menuIcon = 'mdi-close';
-        } else {
-            menuIcon = forceCanGoBack || canGoBack ? (__IOS__ ? 'mdi-chevron-left' : 'mdi-arrow-left') : 'mdi-menu';
-        }
-    }
-    $: menuIconVisible = ((forceCanGoBack || canGoBack || modalWindow) && !disableBackButton) || showMenuIcon;
-    $: menuIconVisibility = menuIconVisible ? 'visible' : 'collapse';
-    $: paddingLeft = menuIconVisible ? 0 : 16;
+    const menuIcon = $derived(modalWindow ? 'mdi-close' : forceCanGoBack || canGoBack ? (__IOS__ ? 'mdi-chevron-left' : 'mdi-arrow-left') : 'mdi-menu');
+    const menuIconVisible = $derived(((forceCanGoBack || canGoBack || modalWindow) && !disableBackButton) || showMenuIcon);
 </script>
 
 <gridlayout
@@ -68,7 +91,7 @@
     paddingLeft={4}
     paddingRight={4}
     rows="*"
-    {...$$restProps}
+    {...rest}
     use:conditionalEvent={{ condition: blockTouches, event: 'tap', callback: () => {} }}
     transition:fade={{ duration: 300 }}
     android:marginTop={useInsetMargin ? $windowInset.top : 0}>
@@ -83,16 +106,22 @@
         textAlignment="left"
         verticalTextAlignment="center"
         visibility={!!title ? 'visible' : 'hidden'}
-        {...$$restProps?.titleProps}
+        {...titleProps}
         defaultVisualState={labelsDefaultVisualState}
         use:conditionalEvent={{ condition: !!onTitleTap, event: 'tap', callback: onTitleTap }} />
     <stacklayout col={0} orientation="horizontal">
-        <slot name="left" />
-        <mdbutton class={'actionBarButton ' + clazz} defaultVisualState={buttonsDefaultVisualState} text={menuIcon} variant="text" visibility={menuIconVisibility} ontap={onMenuIcon} />
+        {@render left?.()}
+        <mdbutton
+            class={'actionBarButton ' + clazz}
+            defaultVisualState={buttonsDefaultVisualState}
+            text={menuIcon}
+            variant="text"
+            visibility={menuIconVisible ? 'visible' : 'collapse'}
+            ontap={onMenuIcon} />
     </stacklayout>
     <stacklayout col={2} orientation="horizontal">
-        <slot />
+        {@render children?.()}
     </stacklayout>
-    <slot name="center" col={1} />
-    <slot name="bottom" />
+    {@render center?.()}
+    {@render bottom?.()}
 </gridlayout>

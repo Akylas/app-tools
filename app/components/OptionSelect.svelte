@@ -15,7 +15,7 @@
     import ListItemAutoSize from '@shared/components/ListItemAutoSize.svelte';
     import TogglePill from '@shared/components/TogglePill.svelte';
     import type { IListItem } from '@shared/components/ListItem';
-    import { type ComponentType, onDestroy } from 'svelte';
+    import { type Component, type ComponentType, onDestroy } from 'svelte';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { lc } from '~/helpers/locale';
     import { colors, fontScale, fonts } from '~/variables';
@@ -95,7 +95,7 @@
         [k: string]: Partial<svelteNative.JSX.ViewAttributes>;
     } = {};
 
-    export let component: ComponentType = autoSizeListItem ? ListItemAutoSize : ListItem;
+    export let component: ComponentType | Component<any> = autoSizeListItem ? ListItemAutoSize : ListItem;
     let filteredOptions: OptionType[] | ObservableArray<OptionType> = null;
     let collectionView: NativeViewElementNode<CollectionView>;
     let filter: string = null;
