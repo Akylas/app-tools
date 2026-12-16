@@ -35,6 +35,8 @@ Writing svelte 4 that is *cheap to migrate later* is still worth it, and costs n
 
 ## Svelte 5 (runes)
 
+Starting a migration? Read [`../svelte5-migration.md`](../svelte5-migration.md) first.
+
 Applies when svelte is 5.x. The app is migrated in legacy mode first and then component group by
 component group, so both syntaxes coexist for a while. Two rules follow:
 

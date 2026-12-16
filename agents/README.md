@@ -8,6 +8,7 @@ Shared by every app that uses this submodule, so a fix here fixes all of them. A
 | Working principles, security, verification, code style | `agents/principles.md` | always — `@import` it from the app's `CLAUDE.md` |
 | How to build, run and drive the app on a simulator | `agents/running-the-app.md` | always — `@import` it |
 | Stack rules tied to files (svelte, native Android API) | `agents/rules/*.md` | only when a matching file is read or edited (`paths:` front matter) |
+| Migrating an app to Svelte 5: order, decisions, traps, checklist | `agents/svelte5-migration.md` | on demand, read it when starting a migration |
 | Workflows (commit, open-pr, feat, fix, ...) | `.claude/skills/<name>/` | on demand, by the skill's description — see [`.claude/skills/README.md`](../.claude/skills/README.md) |
 
 ## Use it in an app
