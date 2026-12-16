@@ -1,9 +1,8 @@
-import { File } from '@nativescript/core';
 import type { HttpsFormDataParam, HttpsRequestOptions } from '@nativescript-community/https/request';
 
-function shellEscape(s: any): string {
-    if (s === undefined || s === null) return "''";
-    const str = String(s);
+function shellEscape(value: any): string {
+    if (value === undefined || value === null) return "''";
+    const str = String(value);
     // replace single quote by: '"'"' -> safe inside single quoted string in shell
     return `'${str.replace(/'/g, "'\"'\"'")}'`;
 }
@@ -11,20 +10,24 @@ function shellEscape(s: any): string {
 function buildQueryString(params: Record<string, any> | undefined): string {
     if (!params) return '';
     const parts: string[] = [];
-    for (const k of Object.keys(params)) {
-        const v = params[k];
-        if (v === undefined || v === null) continue;
-        if (Array.isArray(v)) {
-            for (const item of v) {
-                parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(item))}`);
+    for (const key of Object.keys(params)) {
+        const value = params[key];
+        if (value === undefined || value === null) continue;
+        if (Array.isArray(value)) {
+            for (const item of value) {
+                parts.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(item))}`);
             }
-        } else if (typeof v === 'object') {
-            parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(JSON.stringify(v))}`);
+        } else if (typeof value === 'object') {
+            parts.push(`${encodeURIComponent(key)}=${encodeURIComponent(JSON.stringify(value))}`);
         } else {
-            parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+            parts.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
         }
     }
     return parts.length ? `?${parts.join('&')}` : '';
+}
+
+function getFilePath(file: { path?: string; nativePath?: string }): string {
+    return file.path || file.nativePath || '';
 }
 
 function formParamToCurl(part: HttpsFormDataParam): string {
@@ -32,12 +35,10 @@ function formParamToCurl(part: HttpsFormDataParam): string {
     const data = part.data;
     // File
     if (data && typeof data === 'object' && 'path' in data) {
-        const file = data as File & { path?: string; name?: string };
-        const path = file.path || (file as any).nativePath || '';
-        let fld = `${name}=@${path}`;
-        if (part.fileName) fld += `;filename=${part.fileName}`;
-        if (part.contentType) fld += `;type=${part.contentType}`;
-        return `-F ${shellEscape(fld)}`;
+        let field = `${name}=@${getFilePath(data)}`;
+        if (part.fileName) field += `;filename=${part.fileName}`;
+        if (part.contentType) field += `;type=${part.contentType}`;
+        return `-F ${shellEscape(field)}`;
     }
     // other value
     return `-F ${shellEscape(`${name}=${data}`)}`;
@@ -59,24 +60,21 @@ export function optionsToCurl(url, options: HttpsRequestOptions & { queryParams?
 
     // headers
     if (options.headers) {
-        for (const k of Object.keys(options.headers)) {
-            const v = options.headers[k];
-            parts.push('-H', shellEscape(`${k}: ${v}`));
+        for (const key of Object.keys(options.headers)) {
+            parts.push('-H', shellEscape(`${key}: ${options.headers[key]}`));
         }
     }
 
     // body handling
     if (Array.isArray(options.body)) {
         // form-data array
-        for (const p of options.body) {
-            parts.push(formParamToCurl(p));
+        for (const part of options.body) {
+            parts.push(formParamToCurl(part));
         }
     } else if (options.body && typeof options.body === 'object' && 'path' in options.body) {
         // single File
-        const file = options.body as File & { path?: string; name?: string };
-        const path = file.path || (file as any).nativePath || '';
         // default multipart form with "file" field name if none specified
-        parts.push('-F', shellEscape(`file=@${path}`));
+        parts.push('-F', shellEscape(`file=@${getFilePath(options.body)}`));
     } else if (options.body !== undefined) {
         // assume JSON or raw
         let payload: string;
@@ -90,7 +88,7 @@ export function optionsToCurl(url, options: HttpsRequestOptions & { queryParams?
             }
         }
         // add content-type header if not present
-        if (!options.headers || !Object.keys(options.headers).some((h) => h.toLowerCase() === 'content-type')) {
+        if (!options.headers || !Object.keys(options.headers).some((header) => header.toLowerCase() === 'content-type')) {
             parts.push('-H', shellEscape('Content-Type: application/json'));
         }
         parts.push('-d', shellEscape(payload));
@@ -107,7 +105,7 @@ export function logRequestAsCurl(url: string, options: HttpsRequestOptions & { q
     try {
         const curl = optionsToCurl(url, options);
         DEV_LOG && console.log(curl);
-    } catch (e) {
-        console.warn('Failed to build curl string', e);
+    } catch (error) {
+        console.warn('Failed to build curl string', error);
     }
 }

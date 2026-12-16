@@ -626,8 +626,8 @@ export default class MiniSearch<T = any> {
             for (const term of tokens) {
                 const processedTerm = processTerm(term, field);
                 if (Array.isArray(processedTerm)) {
-                    for (const t of processedTerm) {
-                        this.addTerm(fieldId, shortDocumentId, t);
+                    for (const processed of processedTerm) {
+                        this.addTerm(fieldId, shortDocumentId, processed);
                     }
                 } else if (processedTerm) {
                     this.addTerm(fieldId, shortDocumentId, processedTerm);
@@ -660,9 +660,9 @@ export default class MiniSearch<T = any> {
         const { chunkSize = 10 } = options;
         const acc: { chunk: T[]; promise: Promise<void> } = { chunk: [], promise: Promise.resolve() };
 
-        const { chunk, promise } = documents.reduce(({ chunk, promise }, document: T, i: number) => {
+        const { chunk, promise } = documents.reduce(({ chunk, promise }, document: T, documentIndex: number) => {
             chunk.push(document);
-            if ((i + 1) % chunkSize === 0) {
+            if ((documentIndex + 1) % chunkSize === 0) {
                 return {
                     chunk: [],
                     promise: promise.then(() => new Promise((resolve) => setTimeout(resolve, 0))).then(() => this.addAll(chunk))
@@ -716,8 +716,8 @@ export default class MiniSearch<T = any> {
             for (const term of tokens) {
                 const processedTerm = processTerm(term, field);
                 if (Array.isArray(processedTerm)) {
-                    for (const t of processedTerm) {
-                        this.removeTerm(fieldId, shortId, t);
+                    for (const processed of processedTerm) {
+                        this.removeTerm(fieldId, shortId, processed);
                     }
                 } else if (processedTerm) {
                     this.removeTerm(fieldId, shortId, processedTerm);
@@ -959,7 +959,7 @@ export default class MiniSearch<T = any> {
         if (this.vacuumConditionsMet(conditions)) {
             const batchSize = options.batchSize || defaultVacuumOptions.batchSize;
             const batchWait = options.batchWait || defaultVacuumOptions.batchWait;
-            let i = 1;
+            let termCount = 1;
 
             for (const [term, fieldsData] of this._index) {
                 for (const [fieldId, fieldIndex] of fieldsData) {
@@ -976,15 +976,15 @@ export default class MiniSearch<T = any> {
                     }
                 }
 
-                if (this._index.get(term)!.size === 0) {
+                if (this._index.get(term)?.size === 0) {
                     this._index.delete(term);
                 }
 
-                if (i % batchSize === 0) {
+                if (termCount % batchSize === 0) {
                     await new Promise((resolve) => setTimeout(resolve, batchWait));
                 }
 
-                i += 1;
+                termCount += 1;
             }
 
             this._dirtCount -= initialDirtCount;
@@ -1411,17 +1411,14 @@ export default class MiniSearch<T = any> {
         }
 
         for (const [term, data] of index) {
-            const dataMap = new Map() as FieldTermData;
+            const dataMap: FieldTermData = new Map();
 
             for (const fieldId of Object.keys(data)) {
-                let indexEntry = data[fieldId];
-
+                const storedEntry: any = data[fieldId];
                 // Version 1 used to nest the index entry inside a field called ds
-                if (serializationVersion === 1) {
-                    indexEntry = indexEntry.ds as unknown as SerializedIndexEntry;
-                }
+                const indexEntry: SerializedIndexEntry = serializationVersion === 1 ? storedEntry.ds : storedEntry;
 
-                dataMap.set(parseInt(fieldId, 10), objectToNumericMap(indexEntry) as DocumentTermFreqs);
+                dataMap.set(parseInt(fieldId, 10), objectToNumericMap(indexEntry));
             }
 
             miniSearch._index.set(term, dataMap);
@@ -1445,7 +1442,7 @@ export default class MiniSearch<T = any> {
         const { tokenize: searchTokenize, processTerm: searchProcessTerm } = options;
         const terms = searchTokenize(query)
             .flatMap((term: string) => searchProcessTerm(term))
-            .filter((term) => !!term) as string[];
+            .filter((term): term is string => !!term);
         const queries: QuerySpec[] = terms.map(termToQuerySpec(options));
         const results = queries.map((query) => this.executeQuerySpec(query, options));
 
@@ -1502,8 +1499,7 @@ export default class MiniSearch<T = any> {
         }
 
         if (fuzzyMatches) {
-            for (const term of fuzzyMatches.keys()) {
-                const [data, distance] = fuzzyMatches.get(term)!;
+            for (const [term, [data, distance]] of fuzzyMatches) {
                 if (!distance) {
                     continue;
                 } // Skip exact match.
@@ -1615,8 +1611,8 @@ export default class MiniSearch<T = any> {
                 const docBoost = boostDocumentFn ? boostDocumentFn(this._documentIds.get(docId), derivedTerm, this._storedFields.get(docId)) : 1;
                 if (!docBoost) continue;
 
-                const termFreq = fieldTermFreqs.get(docId)!;
-                const fieldLength = this._fieldLength.get(docId)![fieldId];
+                const termFreq = fieldTermFreqs.get(docId);
+                const fieldLength = this._fieldLength.get(docId)[fieldId];
 
                 // NOTE: The total number of fields is set to the number of documents
                 // `this._documentCount`. It could also make sense to use the number of
@@ -1681,17 +1677,17 @@ export default class MiniSearch<T = any> {
         const fieldIndex = indexData.get(fieldId);
         if (fieldIndex == null || fieldIndex.get(documentId) == null) {
             this.warnDocumentChanged(documentId, fieldId, term);
-        } else if (fieldIndex.get(documentId)! <= 1) {
+        } else if (fieldIndex.get(documentId) <= 1) {
             if (fieldIndex.size <= 1) {
                 indexData.delete(fieldId);
             } else {
                 fieldIndex.delete(documentId);
             }
         } else {
-            fieldIndex.set(documentId, fieldIndex.get(documentId)! - 1);
+            fieldIndex.set(documentId, fieldIndex.get(documentId) - 1);
         }
 
-        if (this._index.get(term)!.size === 0) {
+        if (this._index.get(term)?.size === 0) {
             this._index.delete(term);
         }
     }
@@ -1730,8 +1726,8 @@ export default class MiniSearch<T = any> {
      * @ignore
      */
     private addFields(fields: string[]): void {
-        for (let i = 0; i < fields.length; i++) {
-            this._fieldIds[fields[i]] = i;
+        for (let index = 0; index < fields.length; index++) {
+            this._fieldIds[fields[index]] = index;
         }
     }
 
@@ -1781,32 +1777,32 @@ export default class MiniSearch<T = any> {
 
 const getOwnProperty = (object: any, property: string) => (Object.prototype.hasOwnProperty.call(object, property) ? object[property] : undefined);
 
-type CombinatorFunction = (a: RawResult, b: RawResult) => RawResult;
+type CombinatorFunction = (first: RawResult, second: RawResult) => RawResult;
 
 const combinators: { [kind: string]: CombinatorFunction } = {
-    [OR]: (a: RawResult, b: RawResult) => {
-        for (const docId of b.keys()) {
-            const existing = a.get(docId);
+    [OR]: (first: RawResult, second: RawResult) => {
+        for (const [docId, result] of second) {
+            const existing = first.get(docId);
             if (existing == null) {
-                a.set(docId, b.get(docId)!);
+                first.set(docId, result);
             } else {
-                const { score, terms, match } = b.get(docId)!;
+                const { score, terms, match } = result;
                 existing.score = existing.score + score;
                 existing.match = Object.assign(existing.match, match);
                 assignUniqueTerms(existing.terms, terms);
             }
         }
 
-        return a;
+        return first;
     },
-    [AND]: (a: RawResult, b: RawResult) => {
+    [AND]: (first: RawResult, second: RawResult) => {
         const combined = new Map();
 
-        for (const docId of b.keys()) {
-            const existing = a.get(docId);
+        for (const [docId, result] of second) {
+            const existing = first.get(docId);
             if (existing == null) continue;
 
-            const { score, terms, match } = b.get(docId)!;
+            const { score, terms, match } = result;
             assignUniqueTerms(existing.terms, terms);
             combined.set(docId, {
                 score: existing.score + score,
@@ -1817,9 +1813,9 @@ const combinators: { [kind: string]: CombinatorFunction } = {
 
         return combined;
     },
-    [AND_NOT]: (a: RawResult, b: RawResult) => {
-        for (const docId of b.keys()) a.delete(docId);
-        return a;
+    [AND_NOT]: (first: RawResult, second: RawResult) => {
+        for (const docId of second.keys()) first.delete(docId);
+        return first;
     }
 };
 
@@ -1874,9 +1870,9 @@ const calcBM25Score = (termFreq: number, matchingCount: number, totalCount: numb
 
 const termToQuerySpec =
     (options: SearchOptions) =>
-    (term: string, i: number, terms: string[]): QuerySpec => {
-        const fuzzy = typeof options.fuzzy === 'function' ? options.fuzzy(term, i, terms) : options.fuzzy || false;
-        const prefix = typeof options.prefix === 'function' ? options.prefix(term, i, terms) : options.prefix === true;
+    (term: string, termIndex: number, terms: string[]): QuerySpec => {
+        const fuzzy = typeof options.fuzzy === 'function' ? options.fuzzy(term, termIndex, terms) : options.fuzzy || false;
+        const prefix = typeof options.prefix === 'function' ? options.prefix(term, termIndex, terms) : options.prefix === true;
         return { term, fuzzy, prefix };
     };
 
@@ -1904,7 +1900,7 @@ const defaultSearchOptions = {
 
 const defaultAutoSuggestOptions = {
     combineWith: AND,
-    prefix: (term: string, i: number, terms: string[]): boolean => i === terms.length - 1
+    prefix: (term: string, termIndex: number, terms: string[]): boolean => termIndex === terms.length - 1
 };
 
 const defaultVacuumOptions = { batchSize: 1000, batchWait: 10 };
@@ -1927,7 +1923,7 @@ const assignUniqueTerms = (target: string[], source: readonly string[]): void =>
 interface Scored {
     score: number;
 }
-const byScore = ({ score: a }: Scored, { score: b }: Scored) => b - a;
+const byScore = ({ score: first }: Scored, { score: second }: Scored) => second - first;
 
 const createMap = () => new Map();
 
