@@ -4,8 +4,8 @@
     import { Align, type Canvas, type CanvasView, LinearGradient, Paint, Path, RectF, Style, TileMode } from '@nativescript-community/ui-canvas';
 
     import { lc, lu } from '@nativescript-community/l';
-    import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+    import PagerList from '@nativescript-community/ui-pager/svelte5/Pager.svelte';
     import { closeBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte5';
     import { onMount, untrack } from 'svelte';
     import { colors, screenWidthDips } from '~/variables';
@@ -813,22 +813,20 @@
 
         <gridlayout columns="auto,*" marginBottom={10} marginTop={10} row={4} rows="*,auto">
             <gridlayout backgroundColor={hsvaToHex(hsva)} borderRadius={8} height={MAIN_COLOR_SIZE} width={MAIN_COLOR_SIZE} />
-            <pager bind:this={colorsPager} col={1} items={pagedSavedColors} marginLeft={10} selectedIndex={0}>
-                <Template>
-                    {#snippet children({ item }: { item: string[] })}
-                    <wraplayout height="100%" width="100%">
-                        {#each { length: savedPerPage } as _, index (index)}
-                            <canvasview
-                                height={SAVED_THUMB_RADIUS * 2}
-                                visibility={item[index] ? 'visible' : 'collapse'}
-                                width={SAVED_THUMB_RADIUS * 2}
-                                ondraw={(event) => drawSavedColor(event, item[index])}
-                                ontap={(event) => onDrawSavedColorTapped(event, item[index])} />
-                        {/each}
-                    </wraplayout>
-                    {/snippet}
-                </Template>
-            </pager>
+            <PagerList bind:element={colorsPager} col={1} items={pagedSavedColors} marginLeft={10} selectedIndex={0}>
+                {#snippet children({ item })}
+                <wraplayout height="100%" width="100%">
+                    {#each { length: savedPerPage } as _, index (index)}
+                        <canvasview
+                            height={SAVED_THUMB_RADIUS * 2}
+                            visibility={item[index] ? 'visible' : 'collapse'}
+                            width={SAVED_THUMB_RADIUS * 2}
+                            ondraw={(event) => drawSavedColor(event, item[index])}
+                            ontap={(event) => onDrawSavedColorTapped(event, item[index])} />
+                    {/each}
+                </wraplayout>
+                {/snippet}
+            </PagerList>
             <!-- <pagerindicator
                 col={1}
                 color={colorSurfaceContainerHigh}
