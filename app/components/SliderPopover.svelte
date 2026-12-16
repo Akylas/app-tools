@@ -1,21 +1,37 @@
-<script context="module" lang="ts">
+<script module lang="ts">
     import SettingsSlider from './SettingsSlider.svelte';
     import PopoverBackgroundView from '@shared/components/PopoverBackgroundView.svelte';
 </script>
 
 <script lang="ts">
-    export let icon: string = null;
-    export let title: string = null;
-    export let min = 0;
-    export let max = 1;
-    export let step = 0.01;
-    export let value;
-    export let defaultValue = 0;
-    export let onChange = null;
-    export let formatter = (value) => value + '';
-    export let valueFormatter = (value) => value.toFixed(1);
+    interface Props {
+        icon?: string;
+        title?: string;
+        min?: number;
+        max?: number;
+        step?: number;
+        value?: number;
+        defaultValue?: number;
+        onChange?: (value: number) => void;
+        formatter?: (value: number) => string;
+        valueFormatter?: (value: number) => string;
+        [key: string]: any;
+    }
+    const {
+        defaultValue = 0,
+        formatter = (value) => value + '',
+        icon = null,
+        max = 1,
+        min = 0,
+        onChange = null,
+        step = 0.01,
+        title = null,
+        value,
+        valueFormatter = (value) => value.toFixed(1),
+        ...rest
+    }: Props = $props();
 </script>
 
-<PopoverBackgroundView rows="auto" {...$$restProps}>
+<PopoverBackgroundView rows="auto" {...rest}>
     <SettingsSlider {defaultValue} {formatter} {icon} {max} {min} {onChange} {step} {title} {value} {valueFormatter} />
 </PopoverBackgroundView>

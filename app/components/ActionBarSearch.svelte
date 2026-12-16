@@ -1,26 +1,28 @@
-<script context="module" lang="ts">
-    import { TextField } from '@nativescript-community/ui-textfield';
+<script module lang="ts">
+    import type { TextField } from '@nativescript-community/ui-textfield';
     import { Utils } from '@nativescript/core';
     import { onDestroy } from 'svelte';
-    import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+    import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { lc } from '~/helpers/locale';
     import { colors } from '~/variables';
 </script>
 
 <script lang="ts">
-    let { colorBackground } = $colors;
-    $: ({ colorBackground } = $colors);
+    interface Props {
+        refresh: (force?: boolean, filter?: string) => void;
+        visible?: boolean;
+        /** debounce, in ms, before `refresh` is called while typing */
+        delay?: number;
+        /** minimum number of characters to start searching */
+        minLength?: number;
+        /** when false the field stays visible after the clear button is tapped (page level search field) */
+        hideOnClear?: boolean;
+    }
+    let { delay = 500, hideOnClear = true, minLength = 2, refresh, visible = $bindable(false) }: Props = $props();
 
-    export let refresh: (force?: boolean, filter?: string) => void;
+    const { colorBackground } = $derived($colors);
     let searchTF: NativeViewElementNode<TextField>;
-    let filter: string = null;
-    export let visible = false;
-    /** debounce, in ms, before `refresh` is called while typing */
-    export let delay = 500;
-    /** minimum number of characters to start searching */
-    export let minLength = 2;
-    /** when false the field stays visible after the clear button is tapped (page level search field) */
-    export let hideOnClear = true;
+    let filter: string = $state(null);
 
     export function showSearch() {
         visible = true;
@@ -83,7 +85,7 @@
                         refresh(false, query);
                     }, delay);
                 } else {
-                    // the timeout is to allow svelte to see changes with $:
+                    // the timeout lets svelte apply the changes first
                     setTimeout(() => {
                         clearSearch(false, false);
                     }, 0);
@@ -112,7 +114,7 @@
         variant="outline"
         onloaded={padClearButton}
         onreturnPress={blurTextField}
-        ontextChange={(e) => onTextChanged(e['value'])}
+        ontextChange={(event) => onTextChanged(event['value'])}
     />
     <mdbutton
         class="actionBarButton"

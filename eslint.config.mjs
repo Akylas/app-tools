@@ -238,7 +238,7 @@ export default [
             'object-shorthand': 'error',
             'one-var': ['off', 'never'],
             'prefer-arrow/prefer-arrow-functions': 'off',
-            'prefer-const': 'error',
+            'prefer-const': ['error', { destructuring: 'all' }],
             'quote-props': 'off',
             radix: 'error',
             'space-before-function-paren': 'off',

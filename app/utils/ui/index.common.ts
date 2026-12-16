@@ -4,16 +4,15 @@ import { NativeViewElementNode, resolveComponentElement as svelteResolveComponen
 import { AlertDialog, MDCAlertControlerOptions, alert } from '@nativescript-community/ui-dialogs';
 import { SnackBarOptions, showSnack as mdShowSnack } from '@nativescript-community/ui-snackbar';
 import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
-import { showPopover } from '@nativescript-community/ui-popover/svelte';
+import { showPopover } from '@nativescript-community/ui-popover/svelte5';
 import { type GridLayout, Utils, type View, type ViewBase } from '@nativescript/core';
 import { AlertOptions } from '@nativescript/core/ui/dialogs/dialogs-common';
 import { debounce } from '@nativescript/core/utils';
 import impl from '../svelte/impl';
 
 const flush = impl.flush;
-import type LoadingIndicator__SvelteComponent_ from '@shared/components/LoadingIndicator.svelte';
 import LoadingIndicator from '@shared/components/LoadingIndicator.svelte';
-import type OptionSelect__SvelteComponent_ from '@shared/components/OptionSelect.svelte';
+import type OptionSelect from '@shared/components/OptionSelect.svelte';
 import { showError } from '@shared/utils/showError';
 import type { Component, ComponentProps, SvelteComponent } from 'svelte';
 import { get } from 'svelte/store';
@@ -81,7 +80,7 @@ export interface ShowLoadingOptions {
     onButtonTap?: () => void;
 }
 
-let loadingIndicator: AlertDialog & { instance?: LoadingIndicator__SvelteComponent_ };
+let loadingIndicator: AlertDialog & { instance?: ReturnType<typeof LoadingIndicator> };
 let showLoadingStartTime: number = null;
 function getLoadingIndicator() {
     if (!loadingIndicator) {
@@ -92,22 +91,14 @@ function getLoadingIndicator() {
             view,
             cancelable: false
         });
-        loadingIndicator.instance = componentInstanceInfo.viewInstance as LoadingIndicator__SvelteComponent_;
+        loadingIndicator.instance = componentInstanceInfo.viewInstance;
     }
     return loadingIndicator;
 }
 export function updateLoadingProgress(msg: Partial<ShowLoadingOptions>) {
     if (showingLoading()) {
         const loadingIndicator = getLoadingIndicator();
-        const props = Object.assign(
-            {
-                title: loadingIndicator.instance.title,
-                progress: loadingIndicator.instance.progress,
-                text: loadingIndicator.instance.text
-            },
-            msg
-        );
-        loadingIndicator.instance.$set(props);
+        loadingIndicator.instance.update(msg);
     }
 }
 export async function showLoading(msg?: string | ShowLoadingOptions) {
@@ -115,20 +106,20 @@ export async function showLoading(msg?: string | ShowLoadingOptions) {
         const text = (msg as any)?.text || (typeof msg === 'string' && msg) || lc('loading');
         // DEV_LOG && console.log('showLoading', text);
         const indicator = getLoadingIndicator();
-        indicator.instance.onButtonTap = msg?.['onButtonTap'];
         const props = {
             showButton: !!msg?.['onButtonTap'],
             text,
             title: (msg as any)?.title,
-            progress: null
+            progress: null,
+            onButtonTap: msg?.['onButtonTap']
         };
         if (msg && typeof msg !== 'string' && msg?.hasOwnProperty('progress')) {
             props.progress = msg.progress;
         } else {
             props.progress = null;
         }
-        indicator.instance.$set(props);
-        // $set is async: apply it now, the dialog is shown with the right content
+        indicator.instance.update(props);
+        // the update is applied asynchronously: flush it, the dialog is shown with the right content
         flush();
         if (showLoadingStartTime === null) {
             showLoadingStartTime = Date.now();
@@ -181,9 +172,9 @@ export function tryCatchFunction<T = any>(callback: (...args) => Promise<T>, onE
         }
     };
 }
-export async function showAlertOptionSelect(props?: ComponentProps<OptionSelect__SvelteComponent_>, options?: Partial<AlertOptions & MDCAlertControlerOptions>) {
+export async function showAlertOptionSelect(props?: ComponentProps<typeof OptionSelect>, options?: Partial<AlertOptions & MDCAlertControlerOptions>) {
     const component = (await import('@shared/components/OptionSelect.svelte')).default;
-    let componentInstanceInfo: ComponentInstanceInfo<GridLayout, OptionSelect__SvelteComponent_>;
+    let componentInstanceInfo: ComponentInstanceInfo<GridLayout>;
     try {
         componentInstanceInfo = resolveComponentElement(component, {
             onClose: (result) => {
@@ -194,7 +185,7 @@ export async function showAlertOptionSelect(props?: ComponentProps<OptionSelect_
             },
             trackingScrollView: 'collectionView',
             ...props
-        }) as ComponentInstanceInfo<GridLayout, OptionSelect__SvelteComponent_>;
+        }) as ComponentInstanceInfo<GridLayout>;
         const view: View = componentInstanceInfo.element.nativeView;
         const result = await alert({
             view,
