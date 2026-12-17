@@ -1,4 +1,4 @@
-import { flush } from 'svelte/internal';
+import impl from './svelte/impl';
 
 /**
  * Svelte 4 runs its updates in a promise callback, so an error thrown by a reactive statement or a template expression is swallowed, and the
@@ -9,7 +9,8 @@ import { flush } from 'svelte/internal';
  */
 export function guardFlush(scheduled: () => void, onError: (error: unknown) => void): () => void {
     const nativeThen = Promise.prototype.then;
-    Promise.prototype.then = function (this: Promise<unknown>, onFulfilled?: (value: unknown) => unknown, onRejected?: (reason: unknown) => unknown) {
+    const patchThen = (value: unknown) => Object.defineProperty(Promise.prototype, 'then', { value, configurable: true, writable: true });
+    patchThen(function (this: Promise<unknown>, onFulfilled?: (value: unknown) => unknown, onRejected?: (reason: unknown) => unknown) {
         // the scheduler's own callback, by identity: its name does not survive a minified build
         if (onFulfilled === scheduled) {
             onFulfilled = () => {
@@ -26,9 +27,9 @@ export function guardFlush(scheduled: () => void, onError: (error: unknown) => v
             };
         }
         return nativeThen.call(this, onFulfilled, onRejected);
-    } as typeof Promise.prototype.then;
+    });
     return () => {
-        Promise.prototype.then = nativeThen;
+        patchThen(nativeThen);
     };
 }
 
@@ -37,5 +38,6 @@ export function guardFlush(scheduled: () => void, onError: (error: unknown) => v
  * line in dev...).
  */
 export function installSvelteFlushGuard(onError: (error: unknown) => void): () => void {
-    return guardFlush(flush, onError);
+    // Svelte 5 has no scheduler promise to guard: an error in an effect is thrown to whoever flushed
+    return impl.schedulerFlush ? guardFlush(impl.schedulerFlush, onError) : () => {};
 }

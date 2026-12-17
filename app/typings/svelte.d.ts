@@ -21,12 +21,6 @@ declare module 'svelte/internal' {
     export function get_current_component();
     export function flush(): void;
 }
-type MultiPlatform<T> = T & {
-    [K in keyof T as `ios:${K}`]: T[K];
-} & {
-    [K in keyof T as `android:${K}`]: T[K];
-};
-
 declare namespace svelteNative.JSX {
     type Override<What, With> = Omit<What, keyof With> & With;
 
@@ -87,47 +81,6 @@ declare namespace svelteNative.JSX {
         'on:failure'?: (args) => void;
     }
 
-    interface CollectionViewAttributes extends ViewAttributes, TViewAttributes {
-        autoReloadItemOnLayout?: boolean;
-        isBounceEnabled?: boolean;
-        autoReloadItemOnLayout?: boolean;
-        autoSize?: boolean;
-        estimatedItemSize?: boolean;
-        scrollBarIndicatorVisible?: boolean;
-        layoutStyle?: string;
-        plugins?: string[];
-        isScrollEnabled?: boolean;
-        nestedScrollingEnabled?: boolean;
-        contentInsetAdjustmentBehavior?: number;
-        reverseLayout?: boolean;
-        orientation?: string;
-        reorderEnabled?: boolean;
-        verticalSpacing?: LengthType;
-        horizontalSpacing?: LengthType;
-        reorderLongPressEnabled?: boolean;
-        rowHeight?: number | string;
-        colWidth?: number | string;
-        animateItemUpdate?: boolean;
-        loadMoreThreshold?: number;
-        scrollOffset?: number;
-        itemTemplateSelector?: (item, index, items) => string;
-        itemIdGenerator?: (item, i: number) => number;
-        spanSize?: (item: any, index: number) => number;
-        itemOverlap?: (item: any, index: number) => [number, number, number, number];
-        items?: any;
-        padding?: string | number | LengthDipUnit | LengthPxUnit;
-        paddingBottom?: string | number | LengthDipUnit | LengthPxUnit;
-        paddingLeft?: string | number | LengthDipUnit | LengthPxUnit;
-        paddingRight?: string | number | LengthDipUnit | LengthPxUnit;
-        paddingTop?: string | number | LengthDipUnit | LengthPxUnit;
-
-        'on:itemReorderStarting'?: (args: EventData) => void;
-        'on:itemReordered'?: (args: EventData) => void;
-        'on:itemReorderCheck'?: (args: EventData) => void;
-        'on:dataPopulated'?: (args: EventData) => void;
-        'on:scroll'?: (args: EventData) => void;
-        'on:layoutCompleted'?: (args: EventData) => void;
-    }
     interface CanvasAttributes extends GridLayoutAttributes {
         hardwareAccelerated?: boolean;
         'on:draw'?: (args: { canvas: Canvas; object: CanvasView }) => void;
@@ -256,7 +209,7 @@ declare namespace svelteNative.JSX {
     interface CSpanAttributes extends TextBaseAttributes, SpanAttributes {}
     interface CanvasLabelAttributes extends CanvasAttributes, LabelAttributes {}
 
-    type IntrinsicElementsAugmented = TIntrinsicElements & {
+    interface IntrinsicElements {
         gesturerootview: GridLayoutAttributes;
         mdbutton: ButtonAttributes;
         uibutton: ButtonAttributes;
@@ -265,16 +218,8 @@ declare namespace svelteNative.JSX {
         canvasview: CanvasAttributes;
         awebview: AWebViewAttributes;
         linechart: LineChartAttributes;
-        collectionview: CollectionViewAttributes;
-    };
-
-    type IntrinsicElementsAugmentedLowercase = Override<
-        IntrinsicElementsAugmented,
-        {
-            [K in keyof IntrinsicElementsAugmented]: MultiPlatform<IntrinsicElementsAugmented[K]>;
-        }
-    > & {
-        [K in keyof IntrinsicElementsAugmented as Lowercase<K>]: MultiPlatform<IntrinsicElementsAugmented[K]>;
-    };
-    interface IntrinsicElements extends IntrinsicElementsAugmentedLowercase {}
+    }
 }
+
+/** Defined at build time from the major version of `svelte`, see utils/svelte/impl */
+declare const __SVELTE5__: boolean;

@@ -21,8 +21,8 @@ export function onBackButton(view: View, callback) {
     let modalParent = view;
     const lastModalInStack = modalParent._getRootModalViews().slice(-1)[0];
 
-    while (modalParent.parent && !modalParent._modalParent) {
-        modalParent = modalParent.parent as View;
+    while (modalParent.parent instanceof View && !modalParent._modalParent) {
+        modalParent = modalParent.parent;
     }
     DEV_LOG && console.log('onBackButton', view.id, modalParent._modalParent, lastModalInStack);
     if (lastModalInStack && lastModalInStack !== modalParent) {

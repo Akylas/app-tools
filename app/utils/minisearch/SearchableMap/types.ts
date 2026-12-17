@@ -1,4 +1,4 @@
-export type LeafType = '' & { readonly __tag: unique symbol };
+export type LeafType = '';
 
 export interface RadixTree<T> extends Map<string, T | RadixTree<T>> {
     // Distinguish between an empty string indicating a leaf node and a non-empty

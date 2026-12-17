@@ -2,13 +2,17 @@
     // A layout rather than an mdbutton: inside a bottom sheet, the sheet's pan gesture swallows a native button's touches
     import { colors, fonts } from '~/variables';
 
-    export let icon: string = null;
-    export let iconFontFamily: string = null;
-    export let label: string = null;
-    export let selected = false;
+    interface Props {
+        icon?: string;
+        iconFontFamily?: string;
+        label?: string;
+        selected?: boolean;
+        [key: string]: any;
+    }
+    const { icon = null, iconFontFamily = null, label = null, selected = false, ...rest }: Props = $props();
 
-    $: ({ colorOnSurface, colorOutlineVariant, colorPrimary } = $colors);
-    $: contentColor = selected ? colorPrimary : colorOnSurface;
+    const { colorOnSurface, colorOutlineVariant, colorPrimary } = $derived($colors);
+    const contentColor = $derived(selected ? colorPrimary : colorOnSurface);
 </script>
 
 <gridlayout
@@ -19,9 +23,7 @@
     horizontalAlignment="left"
     margin={3}
     rippleColor={colorPrimary}
-    {...$$restProps}
-    on:tap
-    on:longPress>
+    {...rest}>
     <stacklayout horizontalAlignment="center" orientation="horizontal" padding="0 12" verticalAlignment="middle">
         {#if icon}
             <label color={contentColor} fontFamily={iconFontFamily || $fonts.mdi} fontSize={18} text={icon} verticalAlignment="middle" />

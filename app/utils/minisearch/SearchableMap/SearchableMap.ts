@@ -81,10 +81,10 @@ export default class SearchableMap<T = any> {
         if (node === undefined) {
             const [parentNode, key] = last(path);
 
-            for (const k of parentNode.keys()) {
-                if (k !== LEAF && k.startsWith(key)) {
+            for (const edge of parentNode.keys()) {
+                if (edge !== LEAF && edge.startsWith(key)) {
                     const node = new Map();
-                    node.set(k.slice(key.length), parentNode.get(k)!);
+                    node.set(edge.slice(key.length), parentNode.get(edge));
                     return new SearchableMap(node, prefix);
                 }
             }
@@ -327,10 +327,10 @@ const trackDown = <T = any>(tree: RadixTree<T> | undefined, key: string, path: P
         return [tree, path];
     }
 
-    for (const k of tree.keys()) {
-        if (k !== LEAF && key.startsWith(k)) {
-            path.push([tree, k]); // performance: update in place
-            return trackDown(tree.get(k)!, key.slice(k.length), path);
+    for (const edge of tree.keys()) {
+        if (edge !== LEAF && key.startsWith(edge)) {
+            path.push([tree, edge]); // performance: update in place
+            return trackDown(tree.get(edge), key.slice(edge.length), path);
         }
     }
 
@@ -343,9 +343,9 @@ const lookup = <T = any>(tree: RadixTree<T>, key: string): RadixTree<T> | undefi
         return tree;
     }
 
-    for (const k of tree.keys()) {
-        if (k !== LEAF && key.startsWith(k)) {
-            return lookup(tree.get(k)!, key.slice(k.length));
+    for (const edge of tree.keys()) {
+        if (edge !== LEAF && key.startsWith(edge)) {
+            return lookup(tree.get(edge), key.slice(edge.length));
         }
     }
 };
@@ -357,26 +357,26 @@ const createPath = <T = any>(node: RadixTree<T>, key: string): RadixTree<T> => {
     const keyLength = key.length;
 
     outer: for (let pos = 0; node && pos < keyLength; ) {
-        for (const k of node.keys()) {
+        for (const edge of node.keys()) {
             // Check whether this key is a candidate: the first characters must match.
-            if (k !== LEAF && key[pos] === k[0]) {
-                const len = Math.min(keyLength - pos, k.length);
+            if (edge !== LEAF && key[pos] === edge[0]) {
+                const len = Math.min(keyLength - pos, edge.length);
 
-                // Advance offset to the point where key and k no longer match.
+                // Advance offset to the point where key and edge no longer match.
                 let offset = 1;
-                while (offset < len && key[pos + offset] === k[offset]) ++offset;
+                while (offset < len && key[pos + offset] === edge[offset]) ++offset;
 
-                const child = node.get(k)!;
-                if (offset === k.length) {
+                const child = node.get(edge);
+                if (offset === edge.length) {
                     // The existing key is shorter than the key we need to create.
                     node = child;
                 } else {
                     // Partial match: we need to insert an intermediate node to contain
                     // both the existing subtree and the new node.
                     const intermediate = new Map();
-                    intermediate.set(k.slice(offset), child);
+                    intermediate.set(edge.slice(offset), child);
                     node.set(key.slice(pos, pos + offset), intermediate);
-                    node.delete(k);
+                    node.delete(edge);
                     node = intermediate;
                 }
 

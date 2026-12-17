@@ -1,10 +1,7 @@
-<svelte:options accessors />
-
-<script context="module" lang="ts">
-    import { Paint } from '@nativescript-community/ui-canvas';
+<script module lang="ts">
     import { showError } from '@shared/utils/showError';
     import { colors, fontScale, fonts } from '~/variables';
-    import { TextFieldProperties } from '@nativescript-community/ui-textfield';
+    import type { TextFieldProperties } from '@nativescript-community/ui-textfield';
     import { prompt } from '@nativescript-community/ui-dialogs';
     import { l } from '~/helpers/locale';
     import { Utils } from '@nativescript/core';
@@ -12,23 +9,44 @@
 </script>
 
 <script lang="ts">
-    $: ({ colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSecondary } = $colors);
+    interface Props {
+        icon?: string;
+        title?: string;
+        subtitle?: string;
+        fontSize?: number;
+        subtitleFontSize?: number;
+        valueFontSize?: number;
+        min?: number;
+        max?: number;
+        step?: number;
+        value?: number;
+        defaultValue?: number;
+        onChange?: (value: number) => void;
+        showResetButton?: boolean;
+        formatter?: (value: number) => string;
+        valueFormatter?: (value: number) => string;
+        [key: string]: any;
+    }
+    const {
+        defaultValue = 0,
+        fontSize = 16,
+        formatter = (value) => value + '',
+        icon = null,
+        max = 1,
+        min = 0,
+        onChange = null,
+        showResetButton = true,
+        step = null,
+        subtitle = null,
+        subtitleFontSize = 14,
+        title = null,
+        value,
+        valueFontSize = 14,
+        valueFormatter = (value) => value.toFixed(1),
+        ...rest
+    }: Props = $props();
 
-    export let icon: string = null;
-    export let title: string = null;
-    export let subtitle: string = null;
-    export let fontSize = 16;
-    export let subtitleFontSize = 14;
-    export let valueFontSize = 14;
-    export let min = 0;
-    export let max = 1;
-    export let step = null;
-    export let value;
-    export let defaultValue = 0;
-    export let onChange = null;
-    export let showResetButton = true;
-    export let formatter = (value) => value + '';
-    export let valueFormatter = (value) => value.toFixed(1);
+    const { colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSecondary } = $derived($colors);
 
     /**
      * Material's slider throws outright — not a warning, an IllegalStateException while drawing — when
@@ -49,15 +67,24 @@
         return Math.min(max, Math.max(min, min + Math.round((clamped - min) / step) * step));
     }
 
-    // let canvas: NativeViewElementNode<CanvasView>;
-    let actualValue;
-    $: actualValue = snapToStep(value ?? defaultValue);
+    // what the user set, until the parent hands a new `value`
+    let userValue: number = $state(null);
+    $effect.pre(() => {
+        void value;
+        userValue = null;
+    });
+    const actualValue = $derived(snapToStep(userValue ?? value ?? defaultValue));
     function onValueChange(event) {
-        value = event.value;
+        userValue = event.value;
         onChange?.(event.value);
-        // canvas?.nativeView.invalidate();
     }
-    async function promptForValue(event) {
+
+    const textFieldProperties: TextFieldProperties = {
+        keyboardType: 'number',
+        autocapitalizationType: 'none',
+        autocorrect: false
+    };
+    async function promptForValue() {
         try {
             const result = await prompt({
                 title,
@@ -65,67 +92,22 @@
                 okButtonText: l('save'),
                 cancelButtonText: l('cancel'),
                 autoFocus: true,
-                textFieldProperties: {
-                    keyboardType: 'number',
-                    autocapitalizationType: 'none',
-                    autocorrect: false
-                } as TextFieldProperties,
+                textFieldProperties,
                 defaultText: actualValue + ''
             });
             Utils.dismissSoftInput();
             const typedValue = result?.result ? parseInt(result.text, 10) : NaN;
             if (isFinite(typedValue)) {
-                value = snapToStep(typedValue);
-                onChange?.(value);
+                userValue = snapToStep(typedValue);
+                onChange?.(userValue);
             }
         } catch (error) {
             showError(error);
         }
     }
-    // function onDraw({ canvas, object }: { canvas: Canvas; object: CanvasView }) {
-    //     try {
-    //         const w = canvas.getWidth();
-    //         const h = canvas.getHeight();
-    //         let leftPadding = 10;
-    //         const topPadding = 30;
-    //         if (icon) {
-    //             if (!iconPaint) {
-    //                 iconPaint = new Paint();
-    //                 iconPaint.textSize = 24;
-    //                 iconPaint.fontFamily = $fonts.mdi;
-    //             }
-    //             iconPaint.color = colorOnSurface;
-    //             canvas.drawText(icon, leftPadding, topPadding + 5, iconPaint);
-    //             leftPadding += 40;
-    //         }
-    //         if (!textPaint) {
-    //             textPaint = new Paint();
-    //             textPaint.textSize = 15;
-    //         }
-    //         textPaint.color = colorOnSurface;
-    //         textPaint.setTextAlign(Align.LEFT);
-
-    //         if (title) {
-    //             const staticLayout = new StaticLayout(title, textPaint, canvas.getWidth(), LayoutAlignment.ALIGN_NORMAL, 1, 0, true);
-    //             canvas.save();
-    //             canvas.translate(leftPadding, topPadding);
-    //             staticLayout.draw(canvas);
-    //             canvas.restore();
-    //             // canvas.drawText(title, leftPadding, topPadding, textPaint);
-    //         }
-    //         canvas.drawText(formatter(min), 10, h - 20, textPaint);
-    //         textPaint.setTextAlign(Align.RIGHT);
-    //         canvas.drawText(valueFormatter(value), w - 10, topPadding, textPaint);
-    //         canvas.drawText(formatter(max), w - 10, h - 20, textPaint);
-    //     } catch (err) {
-    //         console.error(err, err.stack);
-    //     }
-    // }
 </script>
 
-<gridlayout {...$$restProps} columns="auto,*,auto" height="auto" padding="10 10 10 10" rows="auto,auto, auto">
-    <!-- <canvasview bind:this={canvas} on:draw={onDraw} /> -->
-
+<gridlayout {...rest} columns="auto,*,auto" height="auto" padding="10 10 10 10" rows="auto,auto, auto">
     <label color={colorOnSurface} fontFamily={$fonts.mdi} fontSize={24 * $fontScale} marginRight={8} text={icon} verticalTextAlignment="center" visibility={icon ? 'visible' : 'collapse'} />
     <label col={1} color={colorOnSurface} fontSize={fontSize * $fontScale} padding="0 10 0 0" text={title} textWrap={true} verticalTextAlignment="center" />
     <label
@@ -136,7 +118,7 @@
         text={subtitle}
         verticalTextAlignment="center"
         visibility={subtitle && subtitle.length > 0 ? 'visible' : 'collapse'} />
-    <label col={2} color={colorOnSurface} fontSize={valueFontSize * $fontScale} text={valueFormatter(actualValue)} textAlignment="right" verticalTextAlignment="center" on:tap={promptForValue} />
+    <label col={2} color={colorOnSurface} fontSize={valueFontSize * $fontScale} text={valueFormatter(actualValue)} textAlignment="right" verticalTextAlignment="center" ontap={promptForValue} />
     <gridLayout colSpan={3} columns="auto,*,auto,auto" row={2}>
         <label col={2} color={colorOnSurface} fontSize={valueFontSize * $fontScale} text={formatter(max)} textAlignment="right" verticalTextAlignment="center" />
         <label color={colorOnSurface} fontSize={valueFontSize * $fontScale} text={formatter(min)} verticalTextAlignment="center" />
@@ -148,7 +130,7 @@
             stepSize={step}
             value={actualValue}
             verticalAlignment="bottom"
-            on:valueChange={onValueChange} />
-        <IconButton col={3} color={colorPrimary} isVisible={showResetButton} marginLeft={10} small={true} text="mdi-restore" verticalTextAlignment="center" on:tap={(e) => (value = defaultValue)} />
+            onvalueChange={onValueChange} />
+        <IconButton col={3} color={colorPrimary} isVisible={showResetButton} marginLeft={10} small={true} text="mdi-restore" verticalTextAlignment="center" ontap={() => (userValue = defaultValue)} />
     </gridLayout>
 </gridlayout>

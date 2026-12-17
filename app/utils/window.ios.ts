@@ -33,8 +33,8 @@ function applyWindowSizeRestrictions() {
     if (savedFrame) {
         restrictions.minimumSize = CGSizeMake(minWidth, minHeight);
         restrictions.maximumSize = CGSizeMake(NO_MAX_SIDE, NO_MAX_SIDE);
-        const [x, y, width, height] = savedFrame;
-        scene.requestGeometryUpdateWithPreferencesErrorHandler(UIWindowSceneGeometryPreferencesMac.alloc().initWithSystemFrame(CGRectMake(x, y, width, height)), null);
+        const [originX, originY, width, height] = savedFrame;
+        scene.requestGeometryUpdateWithPreferencesErrorHandler(UIWindowSceneGeometryPreferencesMac.alloc().initWithSystemFrame(CGRectMake(originX, originY, width, height)), null);
         return;
     }
 
