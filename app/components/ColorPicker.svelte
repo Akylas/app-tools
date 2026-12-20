@@ -731,7 +731,7 @@
 
         <segmentedbar horizontalAlignment="center" marginBottom={16} selectedIndex={tabs.findIndex((tab) => tab.id === mode)} onselectedIndexChanged={onSelectedIndexChanged}>
             {#each tabs as tab (tab.id)}
-                <segmentedbaritem title={tab.title} variant="outline" />
+                <segmentedbaritem title={tab.title} />
             {/each}
         </segmentedbar>
 

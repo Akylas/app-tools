@@ -445,7 +445,6 @@
                     ontap={(event) => onTap(item, event)}>
                     <checkbox
                         id="checkbox"
-                        boxType={item.boxType}
                         checked={item.value}
                         col={item.boxType === 'circle' ? 0 : 2}
                         ios:marginRight={10}
@@ -545,7 +544,7 @@
                     {#if image}
                         {@render image({ item })}
                     {:else}
-                        <image borderRadius={4} col={0} colorMatrix={item.imageMatrix} marginBottom={5} marginRight={10} marginTop={5} src={item.image} />
+                        <image borderRadius={4} col={0} marginBottom={5} marginRight={10} marginTop={5} src={item.image} />
                     {/if}
                 </Row>
             {/snippet}
@@ -569,7 +568,6 @@
                     ontap={(event) => onTap(item, event)}>
                     <checkbox
                         id="checkbox"
-                        boxType={item.boxType}
                         checked={item.value}
                         col={item.boxType === 'circle' ? 0 : 2}
                         verticalAlignment="center"

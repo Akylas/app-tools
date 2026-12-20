@@ -1,5 +1,6 @@
 <script lang="ts">
     import { Frame } from '@nativescript/core';
+    import type { LineBreak } from '@nativescript-community/ui-label';
     import { showError } from '@shared/utils/showError';
     import { closeModal, conditionalEvent, fade, goBack } from '@shared/utils/svelte/ui';
     import type { Snippet } from 'svelte';
@@ -23,7 +24,7 @@
         /** Adds the top window inset as a margin on Android; turn off to handle the inset with a `paddingTop`. */
         useInsetMargin?: boolean;
         /** The `lineBreak` of the title; `null` leaves it alone. */
-        titleLineBreak?: string;
+        titleLineBreak?: LineBreak;
         /** Listens to taps, so they do not reach the views under the bar. */
         blockTouches?: boolean;
         titleProps?: object;
