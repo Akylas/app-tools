@@ -2,7 +2,7 @@ import { CustomError } from '@akylas/nativescript-app-utils/error';
 import { l, lc } from '@nativescript-community/l';
 import { Label } from '@nativescript-community/ui-label';
 import { MDCAlertControlerOptions, alert as mdAlert } from '@nativescript-community/ui-dialogs';
-import { AlertOptions, Color } from '@nativescript/core';
+import { AlertOptions } from '@nativescript/core';
 import { wrapNativeException } from '@nativescript/core/utils';
 import { Sentry, isSentryEnabled } from '@shared/utils/sentry';
 import { createView, showSnack } from '@shared/utils/ui';
@@ -77,7 +77,7 @@ export async function showError(
             view: createView(Label, {
                 padding: '10 20 0 20',
                 textWrap: true,
-                color: new Color(get(colors).colorOnSurfaceVariant),
+                color: get(colors).colorOnSurfaceVariant,
                 html: message.trim()
             }),
             iosForceClosePresentedViewController: true, //ensure error popup is always showing

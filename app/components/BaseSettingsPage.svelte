@@ -6,7 +6,7 @@
     import CollectionViewList from '@nativescript-community/ui-collectionview/svelte5/CollectionView.svelte';
     import { Label } from '@nativescript-community/ui-label';
     import { prompt } from '@nativescript-community/ui-dialogs';
-    import { ApplicationSettings, Color, ObservableArray, Utils } from '@nativescript/core';
+    import { ApplicationSettings, ObservableArray, Utils } from '@nativescript/core';
     import type { Component, Snippet } from 'svelte';
     import ActionBarSearch from '@shared/components/ActionBarSearch.svelte';
     import CActionBar from '@shared/components/CActionBar.svelte';
@@ -335,7 +335,7 @@
                             textWrap: true,
                             lineBreak: 'end',
                             maxLines: 3,
-                            color: new Color(colorOnSurfaceVariant),
+                            color: colorOnSurfaceVariant,
                             text: item.useHTML ? item.description : item.full_description || item.description
                         }),
                         okButtonText: l('save'),
@@ -349,7 +349,7 @@
                                   {
                                       padding: '10 20 0 20',
                                       textWrap: true,
-                                      color: new Color(colorOnSurfaceVariant),
+                                      color: colorOnSurfaceVariant,
                                       html: item.full_description || item.description
                                   },
                                   item.onLinkTap
