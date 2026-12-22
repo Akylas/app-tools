@@ -88,6 +88,7 @@ declare namespace svelteNative.JSX {
     }
 
     interface CollectionViewAttributes extends ViewAttributes, TViewAttributes {
+        initialScrollIndex?: number;
         autoReloadItemOnLayout?: boolean;
         isBounceEnabled?: boolean;
         autoReloadItemOnLayout?: boolean;
@@ -231,6 +232,7 @@ declare namespace svelteNative.JSX {
     interface ProgressAttributes {
         busy?: boolean;
         indeterminate?: boolean;
+        wavy?: boolean;
     }
     interface SliderAttributes {
         stepSize?: number;

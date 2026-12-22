@@ -32,7 +32,7 @@ catch anything, and weight the manual scenarios accordingly.
 1. **ALWAYS** run `git push` and check for errors returned by any git hooks / CI
 2. **ALWAYS** fix any errors — autofixup into the relevant commits, or create a new commit if autofixup does not apply
 3. **ALWAYS** create the PR as **draft**:
-    1. Read `.github/PULL_REQUEST_TEMPLATE.md` **only if one exists** and mirror its structure; otherwise write a clean default body (see "Writing the description" + "Default body" below).
+    1. Read `.github/PULL_REQUEST_TEMPLATE.md` **only if one exists** and mirror its structure; otherwise write a clean default body (see "Writing the description" + "Default body" below). With a template: its `<!-- ... -->` comments are instructions to the author — strip every one, and check (`[x]`) only boxes that genuinely hold.
     2. **CRITICAL**: `--template` and `--body` are **mutually exclusive** in `gh pr create`. Always use `--body` with an inline multiline string, never `--template`:
         ```sh
         gh pr create --draft --title "fix(<scope>): ..." --body "$(cat <<'EOF'
@@ -47,7 +47,9 @@ catch anything, and weight the manual scenarios accordingly.
 ## Writing the description
 
 - Write in English.
-- Summarize the **main changes only** — the meaningful, functional changes a reviewer must understand. Skip incidental churn.
+- Summarize the **main changes only** — the meaningful, functional changes a reviewer must understand. A few clear bullets or short sentences is enough.
+- **Never dump commit details**: no pasted commit messages, no commit-by-commit breakdown — the git history already holds that.
+- **Skip non-important changes** (small refactors, formatting, renames, lint fixes). If the description reads like a changelog of every diff, it is wrong.
 - Explain **why**, not just what. Link the issue when one is in play (`Closes #123`).
 - Call out anything that could not be verified, and how a reviewer should exercise it.
 - Be concise. Sacrifice grammar for concision; keep technical explanations simple.

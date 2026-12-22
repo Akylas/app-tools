@@ -192,6 +192,8 @@ Types to consider: **Patch** (guard clause, null check), **Structural** (fix the
 ## Phase 10: Implement & verify — _build only_
 
 - Apply the chosen fix; fix **all** spread instances; implement prevention tasks; mark tasks completed.
+- **If the repo has a test runner, reproduce the bug as a failing test first, whenever the root cause is reachable from a unit test.** Write the test against the confirmed hypothesis, run it and watch it go **red for the right reason** — that red run is what proves the diagnosis and, later, that the fix is what turned it green. Only then apply the fix. Test and fix land in the same commit; add one test case per spread instance when testable.
+    - Not reachable (the cause lives in a view, a native call, a device-only path)? Say so explicitly and fall back to manual repro steps — but first check whether the pure part can be extracted to a sibling module, which is usually the better fix anyway.
 - Verify the bug is resolved: the repo's typecheck and lint clean, plus a regression test **if a runner exists**. Where none does, state explicitly how the fix was actually exercised (a real run, or reasoning if a run was not possible) — never imply automated coverage you do not have.
 - **STOP before committing — even for a one-file change.** Mandatory, not optional. List changed files, summarize, say: "Fix ready. Please review in your editor and confirm when ready to commit." Do NOT commit without explicit approval. Never skip this.
 - Once the user confirms → commit via `commit` skill.
