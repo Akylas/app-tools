@@ -1,0 +1,25 @@
+import { describe, expect, it, vi } from 'vitest';
+import { appTools } from './app';
+
+async function call(tools: ReturnType<typeof appTools>, name: string, ...args: unknown[]) {
+    const entry = tools[name];
+    return (typeof entry === 'function' ? entry : entry.handler)(...args);
+}
+
+describe('app tools', () => {
+    it('describes the app and the device', async () => {
+        const tools = appTools({ info: { name: 'demo', version: '1.2' }, device: async () => ({ os: 'iOS' }) });
+        expect(await call(tools, 'app.info')).toEqual({ name: 'demo', version: '1.2', os: 'iOS' });
+    });
+
+    it('opens a screen through the hook of the app', async () => {
+        const navigate = vi.fn();
+        const tools = appTools({ navigate });
+        expect(await call(tools, 'app.navigate', 'settings', { page: 2 })).toEqual({ navigated: 'settings' });
+        expect(navigate).toHaveBeenCalledWith('settings', { page: 2 });
+    });
+
+    it('has no navigate tool when the app gave no hook', () => {
+        expect(appTools()).not.toHaveProperty('app.navigate');
+    });
+});
