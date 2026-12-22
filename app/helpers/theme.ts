@@ -18,14 +18,21 @@ import { get, writable } from 'svelte/store';
 export type Themes = 'auto' | 'light' | 'dark' | 'black';
 export type ColorThemes = 'default' | 'eink' | 'dynamic';
 
-const THEMES: readonly Themes[] = ['auto', 'light', 'dark', 'black'];
-const COLOR_THEMES: readonly ColorThemes[] = ['default', 'eink', 'dynamic'];
+const THEMES = new Set<string>(['auto', 'light', 'dark', 'black']);
+const COLOR_THEMES = new Set<string>(['default', 'eink', 'dynamic']);
 
+function isTheme(value: string): value is Themes {
+    return THEMES.has(value);
+}
+function isColorTheme(value: string): value is ColorThemes {
+    return COLOR_THEMES.has(value);
+}
+// a stored value can be empty or unknown (cleared key, another app version): fall back to the default
 function toTheme(value: string): Themes {
-    return THEMES.find((item) => item === value) ?? THEMES.find((item) => item === DEFAULT_THEME) ?? 'auto';
+    return isTheme(value) ? value : DEFAULT_THEME;
 }
 function toColorTheme(value: string): ColorThemes {
-    return COLOR_THEMES.find((item) => item === value) ?? COLOR_THEMES.find((item) => item === DEFAULT_COLOR_THEME) ?? 'default';
+    return isColorTheme(value) ? value : DEFAULT_COLOR_THEME;
 }
 
 export const onThemeChanged = createGlobalEventListener('theme');
@@ -289,7 +296,7 @@ export function start(force = false) {
     });
 
     prefs.on(`key:${SETTINGS_COLOR_THEME}`, async () => {
-        const newColorTheme = toColorTheme(getString(SETTINGS_COLOR_THEME));
+        const newColorTheme = toColorTheme(getString(SETTINGS_COLOR_THEME, DEFAULT_COLOR_THEME));
         const oldColorTheme = colorTheme;
         colorTheme = newColorTheme;
         useDynamicColors = colorTheme === 'dynamic';
