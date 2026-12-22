@@ -47,6 +47,10 @@
         items?: ObservableArray<any>;
         getSubSettings?: (id: string) => any[];
         collectionViewProps?: any;
+        /** The component drawing a row: it takes the props of the shared `ListItemAutoSize`, so an app can draw its own. */
+        itemComponent?: Component<any>;
+        /** The component of a row draws the `icon` of the item itself: the page does not add a label for it. */
+        iconInRow?: boolean;
         /** Spread into every row, to restyle them from the app. */
         itemProps?: any;
         /** Gives each row its `position` in its section (first, middle, last, only), to draw the rows as grouped cards. */
@@ -96,7 +100,9 @@
             }
         },
         groupRows = false,
+        iconInRow = false,
         id = 'settingsPage',
+        itemComponent: ItemRow = ListItemAutoSize,
         itemProps = {},
         items = null,
         itemTemplateSelector = defaultItemplateSelector,
@@ -551,29 +557,29 @@
             {/snippet}
 
             {#snippet template_switch({ item }: { item: SettingItem })}
-                <ListItemAutoSize
+                <ItemRow
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     {...getItemProps?.(item)}
                     onlongPress={(event) => onItemLongPress?.(item, event)}
                     ontap={(event) => handleItemTap(item, event)}>
                     <switch id="checkbox" checked={item.value} col={1} marginLeft={10} verticalAlignment="center" oncheckedChange={(event) => handleOnCheckBox(item, event)} />
-                </ListItemAutoSize>
+                </ItemRow>
             {/snippet}
 
             {#snippet template_checkbox({ item }: { item: SettingItem })}
-                <ListItemAutoSize
+                <ItemRow
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     {...getItemProps?.(item)}
                     onlongPress={(event) => onItemLongPress?.(item, event)}
                     ontap={(event) => handleItemTap(item, event)}>
                     <checkbox id="checkbox" checked={item.value} col={1} oncheckedChange={(event) => handleOnCheckBox(item, event)} />
-                </ListItemAutoSize>
+                </ItemRow>
             {/snippet}
 
             {#snippet template_rightIcon({ item }: { item: SettingItem })}
-                <ListItemAutoSize
+                <ItemRow
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     showBottomLine={false}
@@ -581,11 +587,11 @@
                     onlongPress={(event) => onItemLongPress?.(item, event)}
                     ontap={(event) => handleItemTap(item, event)}>
                     <IconButton col={1} text={item.rightBtnIcon} ontap={(event) => handleRightIconTap(item, event)} />
-                </ListItemAutoSize>
+                </ItemRow>
             {/snippet}
 
             {#snippet template_leftIcon({ item }: { item: SettingItem })}
-                <ListItemAutoSize
+                <ItemRow
                     columns="auto,*,auto"
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
@@ -594,16 +600,18 @@
                     {...getItemProps?.(item)}
                     onlongPress={(event) => onItemLongPress?.(item, event)}
                     ontap={(event) => handleItemTap(item, event)}>
-                    {#if leftIconClass}
+                    {#if iconInRow}
+                        <!-- the row draws it -->
+                    {:else if leftIconClass}
                         <label class={leftIconClass} col={0} text={item.icon} {...getLeftIconProps?.(item)} />
                     {:else}
                         <label col={0} color={colorOnBackground} fontFamily={$fonts.mdi} fontSize={24} padding="0 10 0 0" text={item.icon} verticalAlignment="center" {...getLeftIconProps?.(item)} />
                     {/if}
-                </ListItemAutoSize>
+                </ItemRow>
             {/snippet}
 
             {#snippet children({ item }: { item: SettingItem })}
-                <ListItemAutoSize
+                <ItemRow
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     showBottomLine={false}

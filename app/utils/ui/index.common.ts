@@ -2,7 +2,7 @@ import { InAppBrowser } from '@akylas/nativescript-inappbrowser';
 import { lc } from '@nativescript-community/l';
 import { NativeViewElementNode, resolveComponentElement as svelteResolveComponentElement } from '@nativescript-community/svelte-native/dom';
 import { AlertDialog, MDCAlertControlerOptions, alert } from '@nativescript-community/ui-dialogs';
-import { SnackBarOptions, showSnack as mdShowSnack } from '@nativescript-community/ui-snackbar';
+import { SnackBar, SnackBarOptions } from '@nativescript-community/ui-snackbar';
 import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
 import { showPopover } from '@nativescript-community/ui-popover/svelte5';
 import { type GridLayout, Utils, type View, type ViewBase } from '@nativescript/core';
@@ -40,10 +40,27 @@ export function createView<T extends View>(claz: new () => T, props: Partial<Pic
     return view;
 }
 
+// the material snackbar spans the screen and hides what is under it: it is as wide as its text, centred
+function wrapSnackWidth(snack: SnackBar) {
+    const snackbar = Reflect.get(snack, '_snackbar');
+    const view = snackbar?.getView();
+    const params = view?.getLayoutParams();
+    if (params) {
+        params.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+        params.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
+        view.setLayoutParams(params);
+    }
+}
+
 export async function showSnack(options: SnackBarOptions) {
     try {
         // options.view = options.view || Application.getRootView();
-        return mdShowSnack({ ...options, iosIgnorePresentedViewController: (controller) => controller['isPopOverController'] === true });
+        const snack = new SnackBar();
+        const result = snack.showSnack({ ...options, iosIgnorePresentedViewController: (controller) => controller['isPopOverController'] === true });
+        if (__ANDROID__) {
+            wrapSnackWidth(snack);
+        }
+        return result;
     } catch (error) {}
 }
 
