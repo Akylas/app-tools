@@ -68,8 +68,9 @@ export function conditionalEvent(node, { callback, condition, event }) {
     };
 }
 
-export function createEventDispatcher<EventMap extends Record<string, any> = any>(): EventDispatcher<EventMap> {
-    return impl.createEventDispatcher() as EventDispatcher<EventMap>;
+export function createEventDispatcher<EventMap extends Record<string, any> = any>(): EventDispatcher<EventMap>;
+export function createEventDispatcher() {
+    return impl.createEventDispatcher();
 }
 export function goBack(options: BackNavigationOptions = {}) {
     const frame = Frame.topmost();
@@ -81,10 +82,9 @@ export function goBack(options: BackNavigationOptions = {}) {
     }
     return sGoBack(options);
 }
-type NavigateFunc = <T>(options: NavigationOptions<T>) => SvelteComponent<T>;
-const throttledSNavigate = throttle(sNavigate, 500) as NavigateFunc;
+const throttledSNavigate = throttle(sNavigate, 500);
 export function navigate<T>(options: NavigationOptions<T>) {
-    return throttledSNavigate<T>(options);
+    return throttledSNavigate(options);
 }
 
 function createNavigatedData(page: Page, eventName: string) {

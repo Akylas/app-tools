@@ -1,17 +1,17 @@
-<script context="module" lang="ts">
+<script module lang="ts">
     import { l, lc } from '@nativescript-community/l';
-    import { Template } from '@nativescript-community/svelte-native/components';
-    import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { CheckBox } from '@nativescript-community/ui-checkbox';
-    import { CollectionView } from '@nativescript-community/ui-collectionview';
+    import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+    import type { CheckBox } from '@nativescript-community/ui-checkbox';
+    import type { CollectionView } from '@nativescript-community/ui-collectionview';
+    import CollectionViewList from '@nativescript-community/ui-collectionview/svelte5/CollectionView.svelte';
     import { Label } from '@nativescript-community/ui-label';
     import { prompt } from '@nativescript-community/ui-dialogs';
-    import { ApplicationSettings, ObservableArray, Utils, View } from '@nativescript/core';
+    import { ApplicationSettings, Color, ObservableArray, Utils } from '@nativescript/core';
+    import type { Component, Snippet } from 'svelte';
     import ActionBarSearch from '@shared/components/ActionBarSearch.svelte';
     import CActionBar from '@shared/components/CActionBar.svelte';
     import IconButton from '@shared/components/IconButton.svelte';
     import ListItemAutoSize from '@shared/components/ListItemAutoSize.svelte';
-    import type { ComponentType } from 'svelte';
     import PlainPage from '@shared/components/PlainPage.svelte';
     import { ALERT_OPTION_MAX_HEIGHT } from '@shared/constants';
     import { updateRowPositions } from '@shared/utils/groupedRows';
@@ -22,84 +22,115 @@
     import { showSettings } from '@shared/utils/ui';
     import { colors, fonts, onFontScaleChanged, windowInset } from '~/variables';
     const storeSettings = {};
-    export function getStoreSetting(k: string, defaultValue) {
-        if (!storeSettings[k]) {
-            storeSettings[k] = JSON.parse(ApplicationSettings.getString(k, defaultValue));
+    export function getStoreSetting(key: string, defaultValue) {
+        if (!storeSettings[key]) {
+            storeSettings[key] = JSON.parse(ApplicationSettings.getString(key, defaultValue));
         }
-        return storeSettings[k];
+        return storeSettings[key];
     }
 </script>
 
 <script lang="ts">
-    let { colorOnBackground, colorOnSurfaceVariant } = $colors;
-    $: ({ colorOnBackground, colorOnSurfaceVariant } = $colors);
+    type SettingItem = Record<string, any>;
+    type ItemHandlerResult = boolean | void | Promise<boolean | void>;
+    interface Props {
+        id?: string;
+        /** The page element, wrapping the content. With an `appBar` snippet, the app also takes the bar over (the default bar and its search are not created). */
+        pageComponent?: Component<any>;
+        title?: string;
+        showSearch?: boolean;
+        searchEnabled?: boolean;
+        // source of options (preferred: optionsProvider)
+        options?: any[];
+        optionsProvider?: () => any[];
+        /** backward compatibility */
+        items?: ObservableArray<any>;
+        getSubSettings?: (id: string) => any[];
+        collectionViewProps?: any;
+        /** The component drawing a row: it takes the props of the shared `ListItemAutoSize`, so an app can draw its own. */
+        itemComponent?: Component<any>;
+        /** The component of a row draws the `icon` of the item itself: the page does not add a label for it. */
+        iconInRow?: boolean;
+        /** Spread into every row, to restyle them from the app. */
+        itemProps?: any;
+        /** Gives each row its `position` in its section (first, middle, last, only), to draw the rows as grouped cards. */
+        groupRows?: boolean;
+        /** Props spread last into each row, from the item (a grouped card's corners and margins...). */
+        getItemProps?: (item: any) => any;
+        /** Props spread into the icon of a `leftIcon` row. */
+        getLeftIconProps?: (item: any) => any;
+        /** Css class of the section header rows. */
+        sectionHeaderClass?: string;
+        /** When set, the left icon is styled by this css class alone instead of the inline defaults. */
+        leftIconClass?: string;
+        /** `backgroundColor` and `props` for the slider popovers, to restyle them. */
+        sliderPopoverStyle?: { backgroundColor?: string; props?: any };
+        getTitle?: (item: any) => string;
+        getDescription?: (item: any) => string;
+        searchItemsProvider?: (items: any[], filter: string) => any[];
+        itemTemplateSelector?: (item: any, index?: number, items?: any) => string;
+        // return true when handled
+        onItemTap?: (item: any, event: any) => ItemHandlerResult;
+        onItemLongPress?: (item: any, event: any) => ItemHandlerResult;
+        onRightIconTap?: (item: any, event: any) => ItemHandlerResult;
+        onCheckBox?: (item: any, event: any) => ItemHandlerResult;
+        /** Replaces the action bar. */
+        appBar?: Snippet;
+        /** Buttons of the default action bar. */
+        actionBarButtons?: Snippet;
+        /** More templates of the list, as `template_<key>` snippets. */
+        templates?: Record<string, Snippet<[{ item: any; index: number }]>>;
+        [key: string]: any;
+    }
+    // `showSearch` is bound to the search field of the action bar
+    let {
+        actionBarButtons,
+        appBar,
+        collectionViewProps = {},
+        getDescription = (item) => (typeof item.description === 'function' ? item.description(item) : item.description),
+        getItemProps = null,
+        getLeftIconProps = null,
+        getSubSettings = null,
+        getTitle = (item) => {
+            switch (item.id) {
+                case 'token':
+                    return lc(item.token);
+                default:
+                    return item.title;
+            }
+        },
+        groupRows = false,
+        iconInRow = false,
+        id = 'settingsPage',
+        itemComponent: ItemRow = ListItemAutoSize,
+        itemProps = {},
+        items = null,
+        itemTemplateSelector = defaultItemplateSelector,
+        leftIconClass = null,
+        onCheckBox = null,
+        onItemLongPress = null,
+        onItemTap,
+        onRightIconTap = null,
+        options = null,
+        optionsProvider = null,
+        pageComponent: Page = PlainPage,
+        searchEnabled = false,
+        searchItemsProvider = null,
+        sectionHeaderClass = 'sectionHeader',
+        showSearch = $bindable(false),
+        sliderPopoverStyle = {},
+        templates = {},
+        title = null,
+        ...rest
+    }: Props = $props();
 
-    let collectionView: NativeViewElementNode<CollectionView>;
-    let search;
+    const { colorOnBackground, colorOnSurfaceVariant } = $derived($colors);
+
+    let collectionView: NativeViewElementNode<CollectionView> = $state();
+    let search: ReturnType<typeof ActionBarSearch> = $state();
     let checkboxTapTimer;
     let searchFilter: string = null;
-    let displayedItems = new ObservableArray<any>([]);
-
-    export let id = 'settingsPage';
-    /** The page element, wrapping the content in its default slot. With a `appBar` slot, the app also takes the bar over (the default bar and its search are not created). */
-    export let pageComponent: typeof PlainPage = PlainPage;
-    export let title: string = null;
-    export let showSearch = false;
-    export let searchEnabled = false;
-
-    // source of options (preferred: optionsProvider)
-    export let options: any[] = null;
-    export let optionsProvider: (() => any[]) | null = null;
-    export let items: ObservableArray<any> = null; // backward compatibility
-    export let getSubSettings: ((id: string) => any[]) | null = null;
-
-    export let collectionViewProps: any = {};
-    /** The component drawing a row: it takes the props of the shared `ListItemAutoSize`, so an app can draw its own. */
-    export let itemComponent: ComponentType = ListItemAutoSize;
-    /** The component of a row draws the `icon` of the item itself: the page does not add a label for it. */
-    export let iconInRow = false;
-    /** Spread into every row, to restyle them from the app. */
-    export let itemProps: any = {};
-    /** Gives each row its `position` in its section (first, middle, last, only), to draw the rows as grouped cards. */
-    export let groupRows = false;
-    /** Props spread last into each row, from the item (a grouped card's corners and margins...). */
-    export let getItemProps: (item: any) => any = null;
-    /** Props spread into the icon of a `leftIcon` row. */
-    export let getLeftIconProps: (item: any) => any = null;
-    /** Css class of the section header rows. */
-    export let sectionHeaderClass = 'sectionHeader';
-    /** When set, the left icon is styled by this css class alone instead of the inline defaults. */
-    export let leftIconClass: string = null;
-    /** `backgroundColor` and `props` for the slider popovers, to restyle them. */
-    export let sliderPopoverStyle: { backgroundColor?: string; props?: any } = {};
-    export let getTitle: (item: any) => string = (item) => {
-        switch (item.id) {
-            case 'token':
-                return lc(item.token);
-            default:
-                return item.title;
-        }
-    };
-    export let getDescription: (item: any) => string = (item) => (typeof item.description === 'function' ? item.description(item) : item.description);
-    export let searchItemsProvider: (items: any[], filter: string) => any[] = null;
-    export let itemTemplateSelector: (item: any, index?: number, items?: any) => string = (item) => {
-        if (item.type) {
-            if (item.type === 'prompt' || item.type === 'slider') {
-                return 'default';
-            }
-            return item.type;
-        }
-        if (item.icon) {
-            return 'leftIcon';
-        }
-        return 'default';
-    };
-
-    // return true when handled
-    export let onItemTap: (item: any, event: any) => boolean | void | Promise<boolean | void>;
-    export let onItemLongPress: (item: any, event: any) => boolean | void | Promise<boolean | void> = null;
-    export let onRightIconTap: (item: any, event: any) => boolean | void | Promise<boolean | void> = null;
-    export let onCheckBox: (item: any, event: any) => boolean | void | Promise<boolean | void> = null;
+    let displayedItems = $state.raw(new ObservableArray<SettingItem>([]));
 
     function defaultItemplateSelector(item: any, index?: number, items?: any): string {
         if (item.type) {
@@ -113,11 +144,8 @@
         }
         return 'default';
     }
-    function templateSelector(item: any, index?: number, items?: any): string {
-        if (itemTemplateSelector) {
-            return itemTemplateSelector(item, index, templateSelector);
-        }
-        return defaultItemplateSelector(item, index);
+    function templateSelector(item: any, index?: number): string {
+        return itemTemplateSelector(item, index, templateSelector);
     }
 
     function normalizeSearchText(value) {
@@ -193,7 +221,7 @@
 
     function resolveSourceItems(): any[] {
         if (items) {
-            return (items as any).slice ? (items as any).slice() : Array.from(items as any);
+            return Array.from(items);
         }
         if (optionsProvider) {
             return optionsProvider() || [];
@@ -307,7 +335,7 @@
                             textWrap: true,
                             lineBreak: 'end',
                             maxLines: 3,
-                            color: colorOnSurfaceVariant as any,
+                            color: new Color(colorOnSurfaceVariant),
                             text: item.useHTML ? item.description : item.full_description || item.description
                         }),
                         okButtonText: l('save'),
@@ -321,7 +349,7 @@
                                   {
                                       padding: '10 20 0 20',
                                       textWrap: true,
-                                      color: colorOnSurfaceVariant as any,
+                                      color: new Color(colorOnSurfaceVariant),
                                       html: item.full_description || item.description
                                   },
                                   item.onLinkTap
@@ -385,14 +413,14 @@
                 } else {
                     let selectedIndex = -1;
                     const currentValue = (item.currentValue || item.rightValue)?.() ?? item.currentValue;
-                    const options = item.values.map((k, index) => {
-                        const selected = currentValue === k.value;
+                    const options = item.values.map((option, index) => {
+                        const selected = currentValue === option.value;
                         if (selected) {
                             selectedIndex = index;
                         }
                         return {
-                            name: k.title || k.name,
-                            data: k.value,
+                            name: option.title || option.name,
+                            data: option.value,
                             boxType: 'circle',
                             type: 'checkbox',
                             value: selected
@@ -454,7 +482,7 @@
 
     async function handleItemTap(item, event) {
         if (item.type === 'checkbox' || item.type === 'switch') {
-            const checkboxView = (event.object as View)?.parent?.getViewById<CheckBox>?.('checkbox');
+            const checkboxView: CheckBox = event.object?.parent?.getViewById?.('checkbox');
             if (checkboxView?.isEnabled) {
                 clearCheckboxTimer();
                 checkboxTapTimer = setTimeout(() => {
@@ -504,94 +532,74 @@
         }
     }
 
-    // $: {
-    //     // reactive rebuild when sources/config change
-    //     options;
-    //     optionsProvider;
-    //     items;
-    //     searchEnabled;
-    //     searchItemsProvider;
-    //     rebuildDisplayedItems();
-    // }
-
-    // function refresh(force?: boolean, filter?: string) {
-    //     if (arguments.length > 1) {
-    //         searchFilter = filter;
-    //     }
-
-    //     const sourceItems = resolveSourceItems();
-    //     const provider = searchItemsProvider || defaultSearchItemsProvider;
-    //     const visibleItems = searchEnabled && searchFilter?.length > 1 ? provider(sourceItems, searchFilter) : sourceItems;
-    //     items = new ObservableArray(visibleItems);
-    // }
-
     onFontScaleChanged(refreshVisibleItems);
     onThemeChanged(() => refresh());
     onLanguageChanged(() => refresh());
 </script>
 
-<svelte:component this={pageComponent} {id}>
-    <slot name="appBar" />
+<Page {id}>
+    {@render appBar?.()}
     <!-- the insets come from the store rather than the `pageContent` css variables, which not every app defines -->
     <gridlayout class="pageContent" paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,*">
-        <collectionview
+        <CollectionViewList
             id="settingsCollectionView"
-            bind:this={collectionView}
+            bind:element={collectionView}
             accessibilityValue="settingsCV"
             itemTemplateSelector={templateSelector}
             items={displayedItems}
             row={1}
             android:paddingBottom={$windowInset.bottom}
             {...collectionViewProps}
-            {...$$restProps}>
-            <Template key="sectionheader" let:item>
+            {...rest}
+            {...templates}>
+            {#snippet template_sectionheader({ item }: { item: SettingItem })}
                 <label class={sectionHeaderClass} {...item.additionalProps || {}} text={item.title} />
-            </Template>
+            {/snippet}
 
-            <Template key="switch" let:item>
-                <svelte:component this={itemComponent}
+            {#snippet template_switch({ item }: { item: SettingItem })}
+                <ItemRow
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     {...getItemProps?.(item)}
-                    on:longPress={(event) => onItemLongPress?.(item, event)}
-                    on:tap={(event) => handleItemTap(item, event)}>
-                    <switch id="checkbox" checked={item.value} col={1} marginLeft={10} verticalAlignment="center" on:checkedChange={(e) => handleOnCheckBox(item, e)} />
-                </svelte:component>
-            </Template>
+                    onlongPress={(event) => onItemLongPress?.(item, event)}
+                    ontap={(event) => handleItemTap(item, event)}>
+                    <switch id="checkbox" checked={item.value} col={1} marginLeft={10} verticalAlignment="center" oncheckedChange={(event) => handleOnCheckBox(item, event)} />
+                </ItemRow>
+            {/snippet}
 
-            <Template key="checkbox" let:item>
-                <svelte:component this={itemComponent}
+            {#snippet template_checkbox({ item }: { item: SettingItem })}
+                <ItemRow
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     {...getItemProps?.(item)}
-                    on:longPress={(event) => onItemLongPress?.(item, event)}
-                    on:tap={(event) => handleItemTap(item, event)}>
-                    <checkbox id="checkbox" checked={item.value} col={1} on:checkedChange={(e) => handleOnCheckBox(item, e)} />
-                </svelte:component>
-            </Template>
+                    onlongPress={(event) => onItemLongPress?.(item, event)}
+                    ontap={(event) => handleItemTap(item, event)}>
+                    <checkbox id="checkbox" checked={item.value} col={1} oncheckedChange={(event) => handleOnCheckBox(item, event)} />
+                </ItemRow>
+            {/snippet}
 
-            <Template key="rightIcon" let:item>
-                <svelte:component this={itemComponent}
+            {#snippet template_rightIcon({ item }: { item: SettingItem })}
+                <ItemRow
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     showBottomLine={false}
                     {...getItemProps?.(item)}
-                    on:longPress={(event) => onItemLongPress?.(item, event)}
-                    on:tap={(event) => handleItemTap(item, event)}>
-                    <IconButton col={1} text={item.rightBtnIcon} on:tap={(event) => handleRightIconTap(item, event)} />
-                </svelte:component>
-            </Template>
+                    onlongPress={(event) => onItemLongPress?.(item, event)}
+                    ontap={(event) => handleItemTap(item, event)}>
+                    <IconButton col={1} text={item.rightBtnIcon} ontap={(event) => handleRightIconTap(item, event)} />
+                </ItemRow>
+            {/snippet}
 
-            <Template key="leftIcon" let:item>
-                <svelte:component this={itemComponent}
+            {#snippet template_leftIcon({ item }: { item: SettingItem })}
+                <ItemRow
                     columns="auto,*,auto"
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     mainCol={1}
                     showBottomLine={false}
                     {...getItemProps?.(item)}
-                    on:longPress={(event) => onItemLongPress?.(item, event)}
-                    on:tap={(event) => handleItemTap(item, event)}>
+                    onlongPress={(event) => onItemLongPress?.(item, event)}
+                    ontap={(event) => handleItemTap(item, event)}>
                     {#if iconInRow}
                         <!-- the row draws it -->
                     {:else if leftIconClass}
@@ -599,30 +607,30 @@
                     {:else}
                         <label col={0} color={colorOnBackground} fontFamily={$fonts.mdi} fontSize={24} padding="0 10 0 0" text={item.icon} verticalAlignment="center" {...getLeftIconProps?.(item)} />
                     {/if}
-                </svelte:component>
-            </Template>
+                </ItemRow>
+            {/snippet}
 
-            <Template let:item>
-                <svelte:component this={itemComponent}
+            {#snippet children({ item }: { item: SettingItem })}
+                <ItemRow
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     showBottomLine={false}
                     {...getItemProps?.(item)}
-                    on:longPress={(event) => onItemLongPress?.(item, event)}
-                    on:tap={(event) => handleItemTap(item, event)} />
-            </Template>
+                    onlongPress={(event) => onItemLongPress?.(item, event)}
+                    ontap={(event) => handleItemTap(item, event)} />
+            {/snippet}
+        </CollectionViewList>
 
-            <slot />
-        </collectionview>
-
-        {#if !$$slots.appBar}
+        {#if !appBar}
             <CActionBar canGoBack modalWindow={showSearch} onGoBack={showSearch ? () => hideSearchBar() : null} {title}>
-                <slot name="actionBarButtons" />
+                {@render actionBarButtons?.()}
                 {#if searchEnabled}
-                    <mdbutton class="actionBarButton" text="mdi-magnify" variant="text" on:tap={() => showSearchBar()} />
+                    <mdbutton class="actionBarButton" text="mdi-magnify" variant="text" ontap={() => showSearchBar()} />
                 {/if}
-                <ActionBarSearch bind:this={search} slot="center" {refresh} bind:visible={showSearch} />
+                {#snippet center()}
+                    <ActionBarSearch bind:this={search} {refresh} bind:visible={showSearch} />
+                {/snippet}
             </CActionBar>
         {/if}
     </gridlayout>
-</svelte:component>
+</Page>

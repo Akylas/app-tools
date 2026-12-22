@@ -5,7 +5,7 @@ import type { SvelteImpl } from './types';
 declare const require: any;
 // `svelte/internal` and `asSvelteTransition` do not exist with Svelte 5: they are reached in a way that stays valid for its types
 const { flush, get_current_component } = require('svelte/internal');
-const asSvelteTransition = (transitions as any)['asSvelteTransition'];
+const asSvelteTransition = Reflect.get(transitions, 'asSvelteTransition');
 const { easings } = transitions;
 
 const impl: SvelteImpl = {
@@ -14,11 +14,11 @@ const impl: SvelteImpl = {
     schedulerFlush: flush,
     createEventDispatcher() {
         const component = get_current_component();
-        return (type, event?) => {
+        return (...[type, event]: any[]): any => {
             const callbacks = component.$$.callbacks[type];
             if (callbacks) {
-                callbacks.slice().forEach((fn) => {
-                    fn.call(component, event);
+                callbacks.slice().forEach((callback) => {
+                    callback.call(component, event);
                 });
             }
             return true;
@@ -26,15 +26,15 @@ const impl: SvelteImpl = {
     },
     fade(node, { delay = 0, duration = 400, easing = easings.easeInOutQuart } = {}) {
         const opacity = node.nativeView.opacity;
-        return asSvelteTransition(node, delay, duration, easing, (t) => ({ opacity: t * opacity }));
+        return asSvelteTransition(node, delay, duration, easing, (progress) => ({ opacity: progress * opacity }));
     },
     slide(node, { delay = 0, duration = 400, easing = easings.easeInOutQuart, translation = 200 } = {}) {
-        return asSvelteTransition(node, delay, duration, easing, (t) => ({ translate: { x: 0, y: (1 - t) * translation } }));
+        return asSvelteTransition(node, delay, duration, easing, (progress) => ({ translate: { x: 0, y: (1 - progress) * translation } }));
     },
     scale(node, { delay = 0, duration = 400, easing = easings.easeInOutQuart } = {}) {
         const scaleX = node.nativeView.scaleX;
         const scaleY = node.nativeView.scaleY;
-        return asSvelteTransition(node, delay, duration, easing, (t) => ({ scale: { x: t * scaleX, y: t * scaleY } }));
+        return asSvelteTransition(node, delay, duration, easing, (progress) => ({ scale: { x: progress * scaleX, y: progress * scaleY } }));
     }
 };
 export default impl;

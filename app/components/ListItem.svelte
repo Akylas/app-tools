@@ -1,52 +1,77 @@
-<script context="module" lang="ts">
-    import { Canvas, CanvasView } from '@nativescript-community/ui-canvas';
+<script module lang="ts">
+    import type { Canvas, CanvasView } from '@nativescript-community/ui-canvas';
+    import type { Color } from '@nativescript/core';
     import { conditionalEvent } from '@shared/utils/svelte/ui';
+    import type { Snippet } from 'svelte';
     import { colors, fontScale as fontScaleStore, fonts } from '~/variables';
     import type { IListItem } from './ListItem';
 </script>
 
 <script lang="ts">
-    $: ({ colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimary } = $colors);
-    // technique for only specific properties to get updated on store change
-    export let showBottomLine: boolean = false;
-    export let extraPaddingLeft: number = 0;
-    export let iconFontSize: number = 24;
-    export let fontSize: number = 17;
-    export let fontWeight: string | number = 500;
-    export let subtitleFontSize: number = 14;
-    export let columns: string = '*';
-    export let mainCol = 0;
-    export let onLongPress: (item, e) => void = null;
-    /** Calls `onLongPress(item, event)` and ignores `item.onLongPress`, instead of `(item.onLongPress || onLongPress)(event)`. */
-    export let longPressWithItem = false;
-    /** Replaces the `fontScale` store, e.g. with a capped scale. */
-    export let fontScaleOverride: number = null;
-    export let leftIconFonFamily: string = $fonts.mdi;
-    export let color: string | Color = colorOnSurface;
-    export let subtitleColor: string | Color = null;
-    export let item: IListItem;
-    export let onDraw: (event: { canvas: Canvas; object: CanvasView }) => void = null;
+    interface Props {
+        showBottomLine?: boolean;
+        extraPaddingLeft?: number;
+        iconFontSize?: number;
+        fontSize?: number;
+        fontWeight?: string | number;
+        subtitleFontSize?: number;
+        columns?: string;
+        mainCol?: number;
+        onLongPress?: (item, e) => void;
+        /** Calls `onLongPress(item, event)` and ignores `item.onLongPress`, instead of `(item.onLongPress || onLongPress)(event)`. */
+        longPressWithItem?: boolean;
+        /** Replaces the `fontScale` store, e.g. with a capped scale. */
+        fontScaleOverride?: number;
+        leftIconFonFamily?: string;
+        color?: string | Color;
+        subtitleColor?: string | Color;
+        item: IListItem;
+        onDraw?: (event: { canvas: Canvas; object: CanvasView }) => void;
+        children?: Snippet;
+        [key: string]: any;
+    }
+    const {
+        children,
+        color = null,
+        columns = '*',
+        extraPaddingLeft = 0,
+        fontScaleOverride = null,
+        fontSize = 17,
+        fontWeight = 500,
+        iconFontSize = 24,
+        item,
+        leftIconFonFamily = null,
+        longPressWithItem = false,
+        mainCol = 0,
+        onDraw = null,
+        onLongPress = null,
+        showBottomLine = false,
+        subtitleColor = null,
+        subtitleFontSize = 14,
+        ...rest
+    }: Props = $props();
 
-    $: fontScale = fontScaleOverride ?? $fontScaleStore;
-    $: itemColor = typeof item.color === 'function' ? item['color'](item) : item.color;
+    // technique for only specific properties to get updated on store change
+    const { colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimary } = $derived($colors);
+    const fontScale = $derived(fontScaleOverride ?? $fontScaleStore);
+    const itemColor = $derived(typeof item.color === 'function' ? item.color(item) : item.color);
 </script>
 
 <canvasview
     {columns}
     padding="0 16 0 16"
     rippleColor={colorPrimary}
-    on:tap
     use:conditionalEvent={{
         condition: longPressWithItem ? !!onLongPress : !!(item.onLongPress || onLongPress),
         event: 'longPress',
         callback: longPressWithItem ? (event) => onLongPress(item, event) : item.onLongPress || onLongPress
     }}
-    {...$$restProps}>
-    <canvaslabel col={mainCol} color={itemColor || color || colorOnSurface} on:draw={onDraw}>
+    {...rest}>
+    <canvaslabel col={mainCol} color={itemColor || color || colorOnSurface} ondraw={onDraw}>
         <cgroup paddingBottom={item.subtitle ? 10 : 0} verticalAlignment="middle">
             <cspan
                 color={item.iconColor}
-                fontFamily={item.iconFontFamily || leftIconFonFamily}
+                fontFamily={item.iconFontFamily || leftIconFonFamily || $fonts.mdi}
                 fontSize={(item.iconFontSize || iconFontSize) * fontScale}
                 paddingLeft="8"
                 text={item.icon}
@@ -62,7 +87,7 @@
                 visibility={item.subtitle ? 'visible' : 'hidden'} />
         </cgroup>
     </canvaslabel>
-    <slot />
+    {@render children?.()}
     {#if showBottomLine}
         <line color={colorOutlineVariant} height="1" startX="20" startY="0" stopX="100%" stopY="0" strokeWidth="1" verticalAlignment="bottom" />
     {/if}

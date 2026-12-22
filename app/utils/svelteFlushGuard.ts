@@ -9,7 +9,8 @@ import impl from './svelte/impl';
  */
 export function guardFlush(scheduled: () => void, onError: (error: unknown) => void): () => void {
     const nativeThen = Promise.prototype.then;
-    Promise.prototype.then = function (this: Promise<unknown>, onFulfilled?: (value: unknown) => unknown, onRejected?: (reason: unknown) => unknown) {
+    const patchThen = (value: unknown) => Object.defineProperty(Promise.prototype, 'then', { value, configurable: true, writable: true });
+    patchThen(function (this: Promise<unknown>, onFulfilled?: (value: unknown) => unknown, onRejected?: (reason: unknown) => unknown) {
         // the scheduler's own callback, by identity: its name does not survive a minified build
         if (onFulfilled === scheduled) {
             onFulfilled = () => {
@@ -26,9 +27,9 @@ export function guardFlush(scheduled: () => void, onError: (error: unknown) => v
             };
         }
         return nativeThen.call(this, onFulfilled, onRejected);
-    } as typeof Promise.prototype.then;
+    });
     return () => {
-        Promise.prototype.then = nativeThen;
+        patchThen(nativeThen);
     };
 }
 

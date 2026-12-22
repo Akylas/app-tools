@@ -238,7 +238,7 @@ export default [
             'object-shorthand': 'error',
             'one-var': ['off', 'never'],
             'prefer-arrow/prefer-arrow-functions': 'off',
-            'prefer-const': 'error',
+            'prefer-const': ['error', { destructuring: 'all' }],
             'quote-props': 'off',
             radix: 'error',
             'space-before-function-paren': 'off',
@@ -264,7 +264,7 @@ export default [
             'no-undef': 'off',
             'svelte/require-each-key': 'off',
             'svelte/no-reactive-reassign': 'off',
-            'svelte/sort-attributes': 'warn',
+            'svelte/sort-attributes': 'off',
             'svelte/no-inner-declarations': 'off',
             'svelte/valid-compile': [
                 'error',

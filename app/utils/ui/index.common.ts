@@ -4,18 +4,17 @@ import { NativeViewElementNode, resolveComponentElement as svelteResolveComponen
 import { AlertDialog, MDCAlertControlerOptions, alert } from '@nativescript-community/ui-dialogs';
 import { SnackBar, SnackBarOptions } from '@nativescript-community/ui-snackbar';
 import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
-import { showPopover } from '@nativescript-community/ui-popover/svelte';
+import { showPopover } from '@nativescript-community/ui-popover/svelte5';
 import { type GridLayout, Utils, type View, type ViewBase } from '@nativescript/core';
 import { AlertOptions } from '@nativescript/core/ui/dialogs/dialogs-common';
 import { debounce } from '@nativescript/core/utils';
 import impl from '../svelte/impl';
 
 const flush = impl.flush;
-import type LoadingIndicator__SvelteComponent_ from '@shared/components/LoadingIndicator.svelte';
 import LoadingIndicator from '@shared/components/LoadingIndicator.svelte';
-import type OptionSelect__SvelteComponent_ from '@shared/components/OptionSelect.svelte';
+import type OptionSelect from '@shared/components/OptionSelect.svelte';
 import { showError } from '@shared/utils/showError';
-import type { ComponentProps, SvelteComponent } from 'svelte';
+import type { Component, ComponentProps, SvelteComponent } from 'svelte';
 import { get } from 'svelte/store';
 import { colors, screenWidthDips } from '~/variables';
 import { navigate } from '@shared/utils/svelte/ui';
@@ -28,15 +27,15 @@ export interface ComponentInstanceInfo<T extends ViewBase = View, U = SvelteComp
     viewInstance: U;
 }
 // svelte-native mounts the component the Svelte 4 or the Svelte 5 way; the instance has `$destroy` on both
-export function resolveComponentElement<T>(viewSpec: typeof SvelteComponent<T>, props?: T): ComponentInstanceInfo<any, any> {
-    return svelteResolveComponentElement(viewSpec as any, props) as ComponentInstanceInfo<any, any>;
+export function resolveComponentElement<T>(viewSpec: Component<any> | typeof SvelteComponent<T>, props?: T): ComponentInstanceInfo<any, any> {
+    return svelteResolveComponentElement(viewSpec, props);
 }
 
 export function createView<T extends View>(claz: new () => T, props: Partial<Pick<T, keyof T>> = {}, events?) {
     const view: T = new claz();
     Object.assign(view, props);
     if (events) {
-        Object.keys(events).forEach((k) => view.on(k, events[k]));
+        Object.keys(events).forEach((eventName) => view.on(eventName, events[eventName]));
     }
     return view;
 }
@@ -98,7 +97,7 @@ export interface ShowLoadingOptions {
     onButtonTap?: () => void;
 }
 
-let loadingIndicator: AlertDialog & { instance?: LoadingIndicator__SvelteComponent_ };
+let loadingIndicator: AlertDialog & { instance?: ReturnType<typeof LoadingIndicator> };
 let showLoadingStartTime: number = null;
 function getLoadingIndicator() {
     if (!loadingIndicator) {
@@ -109,43 +108,31 @@ function getLoadingIndicator() {
             view,
             cancelable: false
         });
-        loadingIndicator.instance = componentInstanceInfo.viewInstance as LoadingIndicator__SvelteComponent_;
+        loadingIndicator.instance = componentInstanceInfo.viewInstance;
     }
     return loadingIndicator;
 }
 export function updateLoadingProgress(msg: Partial<ShowLoadingOptions>) {
     if (showingLoading()) {
         const loadingIndicator = getLoadingIndicator();
-        const props = Object.assign(
-            {
-                title: loadingIndicator.instance.title,
-                progress: loadingIndicator.instance.progress,
-                text: loadingIndicator.instance.text
-            },
-            msg
-        );
-        loadingIndicator.instance.$set(props);
+        loadingIndicator.instance.update(msg);
     }
 }
 export async function showLoading(msg?: string | ShowLoadingOptions) {
     try {
-        const text = (msg as any)?.text || (typeof msg === 'string' && msg) || lc('loading');
+        const loadingOptions = typeof msg === 'string' ? undefined : msg;
+        const text = loadingOptions?.text || (typeof msg === 'string' && msg) || lc('loading');
         // DEV_LOG && console.log('showLoading', text);
         const indicator = getLoadingIndicator();
-        indicator.instance.onButtonTap = msg?.['onButtonTap'];
         const props = {
-            showButton: !!msg?.['onButtonTap'],
+            showButton: !!loadingOptions?.onButtonTap,
             text,
-            title: (msg as any)?.title,
-            progress: null
+            title: loadingOptions?.title,
+            progress: loadingOptions?.hasOwnProperty('progress') ? loadingOptions.progress : null,
+            onButtonTap: loadingOptions?.onButtonTap
         };
-        if (msg && typeof msg !== 'string' && msg?.hasOwnProperty('progress')) {
-            props.progress = msg.progress;
-        } else {
-            props.progress = null;
-        }
-        indicator.instance.$set(props);
-        // $set is async: apply it now, the dialog is shown with the right content
+        indicator.instance.update(props);
+        // the update is applied asynchronously: flush it, the dialog is shown with the right content
         flush();
         if (showLoadingStartTime === null) {
             showLoadingStartTime = Date.now();
@@ -198,20 +185,20 @@ export function tryCatchFunction<T = any>(callback: (...args) => Promise<T>, onE
         }
     };
 }
-export async function showAlertOptionSelect(props?: ComponentProps<OptionSelect__SvelteComponent_>, options?: Partial<AlertOptions & MDCAlertControlerOptions>) {
+export async function showAlertOptionSelect(props?: ComponentProps<typeof OptionSelect>, options?: Partial<AlertOptions & MDCAlertControlerOptions>) {
     const component = (await import('@shared/components/OptionSelect.svelte')).default;
-    let componentInstanceInfo: ComponentInstanceInfo<GridLayout, OptionSelect__SvelteComponent_>;
+    let componentInstanceInfo: ComponentInstanceInfo<GridLayout>;
     try {
         componentInstanceInfo = resolveComponentElement(component, {
             onClose: (result) => {
                 view.bindingContext.closeCallback(result);
             },
-            onCheckBox(item, value, e) {
+            onCheckBox(item) {
                 view.bindingContext.closeCallback(item);
             },
             trackingScrollView: 'collectionView',
             ...props
-        }) as ComponentInstanceInfo<GridLayout, OptionSelect__SvelteComponent_>;
+        });
         const view: View = componentInstanceInfo.element.nativeView;
         const result = await alert({
             view,
@@ -235,11 +222,11 @@ export async function showAlertDialog<T>(viewSpec: typeof SvelteComponent<T>, pr
         onClose: (result) => {
             view.bindingContext.closeCallback(result);
         },
-        onCheckBox(item, value, e) {
+        onCheckBox(item) {
             view.bindingContext.closeCallback(item);
         },
         ...props
-    }) as ComponentInstanceInfo<GridLayout, SvelteComponent<T>>;
+    });
     const view: View = componentInstanceInfo.element.nativeView;
     const dialog = new AlertDialog({
         view,

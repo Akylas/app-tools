@@ -2,7 +2,7 @@ import { CustomError } from '@akylas/nativescript-app-utils/error';
 import { l, lc } from '@nativescript-community/l';
 import { Label } from '@nativescript-community/ui-label';
 import { MDCAlertControlerOptions, alert as mdAlert } from '@nativescript-community/ui-dialogs';
-import { AlertOptions } from '@nativescript/core';
+import { AlertOptions, Color } from '@nativescript/core';
 import { wrapNativeException } from '@nativescript/core/utils';
 import { Sentry, isSentryEnabled } from '@shared/utils/sentry';
 import { createView, showSnack } from '@shared/utils/ui';
@@ -32,7 +32,7 @@ export async function showError(
         }
 
         const isString = realError === null || realError === undefined;
-        let message = isString ? (err as string) : realError.message || realError.toString();
+        let message = isString ? String(err) : realError.message || realError.toString();
         DEV_LOG && console.error('showError', message, realError?.['stack'], realError?.['stackTrace'], realError?.['nativeException'], showAsSnack);
         message = forcedMessage || message;
         if (showAsSnack || realError.showAsSnack || realError.customErrorConstructorName === 'NoNetworkError' || realError.customErrorConstructorName === 'TimeoutError') {
@@ -77,7 +77,7 @@ export async function showError(
             view: createView(Label, {
                 padding: '10 20 0 20',
                 textWrap: true,
-                color: get(colors).colorOnSurfaceVariant as any,
+                color: new Color(get(colors).colorOnSurfaceVariant),
                 html: message.trim()
             }),
             iosForceClosePresentedViewController: true, //ensure error popup is always showing
