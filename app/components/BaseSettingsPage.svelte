@@ -11,6 +11,7 @@
     import CActionBar from '@shared/components/CActionBar.svelte';
     import IconButton from '@shared/components/IconButton.svelte';
     import ListItemAutoSize from '@shared/components/ListItemAutoSize.svelte';
+    import type { ComponentType } from 'svelte';
     import PlainPage from '@shared/components/PlainPage.svelte';
     import { ALERT_OPTION_MAX_HEIGHT } from '@shared/constants';
     import { updateRowPositions } from '@shared/utils/groupedRows';
@@ -53,6 +54,10 @@
     export let getSubSettings: ((id: string) => any[]) | null = null;
 
     export let collectionViewProps: any = {};
+    /** The component drawing a row: it takes the props of the shared `ListItemAutoSize`, so an app can draw its own. */
+    export let itemComponent: ComponentType = ListItemAutoSize;
+    /** The component of a row draws the `icon` of the item itself: the page does not add a label for it. */
+    export let iconInRow = false;
     /** Spread into every row, to restyle them from the app. */
     export let itemProps: any = {};
     /** Gives each row its `position` in its section (first, middle, last, only), to draw the rows as grouped cards. */
@@ -544,29 +549,29 @@
             </Template>
 
             <Template key="switch" let:item>
-                <ListItemAutoSize
+                <svelte:component this={itemComponent}
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     {...getItemProps?.(item)}
                     on:longPress={(event) => onItemLongPress?.(item, event)}
                     on:tap={(event) => handleItemTap(item, event)}>
                     <switch id="checkbox" checked={item.value} col={1} marginLeft={10} verticalAlignment="center" on:checkedChange={(e) => handleOnCheckBox(item, e)} />
-                </ListItemAutoSize>
+                </svelte:component>
             </Template>
 
             <Template key="checkbox" let:item>
-                <ListItemAutoSize
+                <svelte:component this={itemComponent}
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     {...getItemProps?.(item)}
                     on:longPress={(event) => onItemLongPress?.(item, event)}
                     on:tap={(event) => handleItemTap(item, event)}>
                     <checkbox id="checkbox" checked={item.value} col={1} on:checkedChange={(e) => handleOnCheckBox(item, e)} />
-                </ListItemAutoSize>
+                </svelte:component>
             </Template>
 
             <Template key="rightIcon" let:item>
-                <ListItemAutoSize
+                <svelte:component this={itemComponent}
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     showBottomLine={false}
@@ -574,11 +579,11 @@
                     on:longPress={(event) => onItemLongPress?.(item, event)}
                     on:tap={(event) => handleItemTap(item, event)}>
                     <IconButton col={1} text={item.rightBtnIcon} on:tap={(event) => handleRightIconTap(item, event)} />
-                </ListItemAutoSize>
+                </svelte:component>
             </Template>
 
             <Template key="leftIcon" let:item>
-                <ListItemAutoSize
+                <svelte:component this={itemComponent}
                     columns="auto,*,auto"
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
@@ -587,16 +592,18 @@
                     {...getItemProps?.(item)}
                     on:longPress={(event) => onItemLongPress?.(item, event)}
                     on:tap={(event) => handleItemTap(item, event)}>
-                    {#if leftIconClass}
+                    {#if iconInRow}
+                        <!-- the row draws it -->
+                    {:else if leftIconClass}
                         <label class={leftIconClass} col={0} text={item.icon} {...getLeftIconProps?.(item)} />
                     {:else}
                         <label col={0} color={colorOnBackground} fontFamily={$fonts.mdi} fontSize={24} padding="0 10 0 0" text={item.icon} verticalAlignment="center" {...getLeftIconProps?.(item)} />
                     {/if}
-                </ListItemAutoSize>
+                </svelte:component>
             </Template>
 
             <Template let:item>
-                <ListItemAutoSize
+                <svelte:component this={itemComponent}
                     item={{ ...item, title: getTitle(item), subtitle: getDescription(item) }}
                     {...itemProps}
                     showBottomLine={false}
