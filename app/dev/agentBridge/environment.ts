@@ -1,5 +1,4 @@
 import { Device } from '@nativescript/core';
-import type { WebSocketConstructor } from './transport';
 
 export const DEFAULT_PORT = 8099;
 
@@ -28,16 +27,4 @@ export function randomId() {
             .toString(16)
             .padStart(8, '0')
     ).join('');
-}
-
-function isWebSocketConstructor(value: unknown): value is WebSocketConstructor {
-    return typeof value === 'function';
-}
-
-export function globalWebSocket(): WebSocketConstructor {
-    const candidate: unknown = Reflect.get(globalThis, 'WebSocket');
-    if (!isWebSocketConstructor(candidate)) {
-        throw new Error('agent-bridge: no global WebSocket, pass `WebSocket` in the options (see tools/agents/agent-bridge.md)');
-    }
-    return candidate;
 }

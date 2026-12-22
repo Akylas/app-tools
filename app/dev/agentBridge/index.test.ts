@@ -5,6 +5,17 @@ import type { WebSocketLike } from './transport';
 
 const platform = vi.hoisted(() => ({ os: 'Android' }));
 vi.mock('@nativescript/core', () => ({ Device: platform }));
+const native = vi.hoisted(() => ({ urls: [] as string[] }));
+vi.mock('./websocket', () => ({
+    NativeWebSocket: class {
+        readyState = 0;
+        constructor(url: string) {
+            native.urls.push(url);
+        }
+        send() {}
+        close() {}
+    }
+}));
 
 class FakeSocket implements WebSocketLike {
     static instances: FakeSocket[] = [];
@@ -93,8 +104,9 @@ describe('startAgentBridge', () => {
         expect(socket.closed).toBe(true);
     });
 
-    it('says what to do when there is no WebSocket', () => {
-        vi.stubGlobal('WebSocket', undefined);
-        expect(() => startAgentBridge({ name: 'demo' })).toThrow(/pass `WebSocket`/);
+    it('uses the platform WebSocket when the app gives none', () => {
+        native.urls.length = 0;
+        startAgentBridge({ name: 'demo' }).stop();
+        expect(native.urls).toEqual(['ws://10.0.2.2:8099']);
     });
 });

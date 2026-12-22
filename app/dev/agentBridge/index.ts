@@ -1,4 +1,4 @@
-import { DEFAULT_PORT, currentPlatform, defaultHost, globalWebSocket, randomId, simulatorUdid } from './environment';
+import { DEFAULT_PORT, currentPlatform, defaultHost, randomId, simulatorUdid } from './environment';
 import { type Journal, createJournal } from './journal';
 import { collectLogs } from './logs';
 import { PROTOCOL_VERSION } from './protocol';
@@ -8,6 +8,7 @@ import { type AppToolsOptions, appTools } from './tools/app';
 import { type ScreenOptions, screenTools } from './tools/screen';
 import { type SettingsOptions, settingsTools } from './tools/settings';
 import { type WebSocketConstructor, createTransport } from './transport';
+import { NativeWebSocket } from './websocket';
 
 export interface AgentBridgeOptions {
     // the name of the app: with the platform it is how the daemon finds the same app again after a reload
@@ -19,7 +20,7 @@ export interface AgentBridgeOptions {
     port?: number;
     token?: string;
     installId?: string;
-    // NativeScript has no global WebSocket: give the constructor of the one the app uses
+    // NativeScript has no global WebSocket: by default the platform one of ./websocket
     WebSocket?: WebSocketConstructor;
     navigate?: AppToolsOptions['navigate'];
     info?: AppToolsOptions['info'];
@@ -51,7 +52,7 @@ export function startAgentBridge(options: AgentBridgeOptions): AgentBridge {
     const logs = collectLogs(console);
     const transport = createTransport({
         url,
-        WebSocket: options.WebSocket ?? globalWebSocket(),
+        WebSocket: options.WebSocket ?? NativeWebSocket,
         registry,
         token: options.token,
         drainLogs: logs.drain,
