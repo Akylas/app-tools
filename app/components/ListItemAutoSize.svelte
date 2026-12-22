@@ -1,6 +1,5 @@
 <script module lang="ts">
     import { Align, Canvas, CanvasView, Paint } from '@nativescript-community/ui-canvas';
-    import { conditionalEvent } from '@shared/utils/svelte/ui';
     import type { Snippet } from 'svelte';
     import { colors, fontScale, fonts } from '~/variables';
     import type { IListItem } from './ListItem';
@@ -68,6 +67,7 @@
         linePaint.color = colorOutlineVariant;
     });
 
+    const longPress = $derived(longPressWithItem ? (onLongPress ? (event) => onLongPress(item, event) : null) : item.onLongPress || onLongPress);
     const color = $derived(typeof item.color === 'function' ? item.color(item) : item.color);
 
     function draw(event: { canvas: Canvas; object: CanvasView }) {
@@ -96,11 +96,7 @@
     padding="0 16 0 16"
     rippleColor={color || colorPrimary}
     ondraw={draw}
-    use:conditionalEvent={{
-        condition: longPressWithItem ? !!onLongPress : !!(item.onLongPress || onLongPress),
-        event: 'longPress',
-        callback: longPressWithItem ? (event) => onLongPress(item, event) : item.onLongPress || onLongPress
-    }}
+    onlongPress={longPress}
     {...rest}>
     <!-- <label
         fontFamily={leftIconFonFamily}
@@ -125,8 +121,8 @@
         text={item.text}
         textWrap={true}
         verticalTextAlignment="center"
-        {...item.titleProps || rest.titleProps}
-        use:conditionalEvent={{ condition: !!(item.onLinkTap || onLinkTap), event: 'linkTap', callback: item.onLinkTap || onLinkTap }}>
+        onlinkTap={item.onLinkTap || onLinkTap}
+        {...item.titleProps || rest.titleProps}>
         <cspan fontSize={fontSize * $fontScale} {...lineHeightFactor ? { lineHeight: fontSize * $fontScale * lineHeightFactor } : {}} text={item.title || item.name} />
         <cspan color={item.subtitleColor || colorOnSurfaceVariant} fontSize={(item.subtitleFontSize || subtitleFontSize) * $fontScale} text={item.subtitle ? '\n' + item.subtitle : null} />
     </label>
