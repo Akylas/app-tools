@@ -280,3 +280,6 @@ declare namespace svelteNative.JSX {
     };
     interface IntrinsicElements extends IntrinsicElementsAugmentedLowercase {}
 }
+
+/** Defined at build time from the major version of `svelte`, see utils/svelte/impl */
+declare const __SVELTE5__: boolean;

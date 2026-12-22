@@ -1,10 +1,9 @@
 import { Application, EventData, Frame, Observable, Page, PageBase, View } from '@nativescript/core';
 import { throttle } from '@nativescript/core/utils';
-import { EventDispatcher, onDestroy } from 'svelte';
+import { EventDispatcher, onDestroy, type SvelteComponent } from 'svelte';
 import { closeModal as sCloseModal, goBack as sGoBack, navigate as sNavigate, showModal as sShowModal } from '@nativescript-community/svelte-native';
 import { BackNavigationOptions, NavigationOptions, ShowModalOptions, resolveTarget } from '@nativescript-community/svelte-native/dom';
-import { asSvelteTransition, easings } from '@nativescript-community/svelte-native/transitions';
-import { get_current_component } from 'svelte/internal';
+import impl from './impl';
 
 export const globalObservable = new Observable();
 
@@ -50,50 +49,8 @@ export function createUnregisterGlobalEventListener(eventName: string) {
     };
 }
 
-export function fade(node, { delay = 0, duration = 400, easing = easings.easeInOutQuart } = {}) {
-    const opacity = node.nativeView.opacity;
-    return asSvelteTransition(node, delay, duration, easing, (t) => ({
-        opacity: t * opacity
-    }));
-}
-
-export function slide(node, { delay = 0, duration = 400, easing = easings.easeInOutQuart, translation = 200 }) {
-    return asSvelteTransition(node, delay, duration, easing, (t) => ({
-        translate: {
-            x: 0,
-            y: (1 - t) * translation
-        }
-    }));
-}
-
-// function slide(node, { delay = 0, duration = 400, easing = CoreTypes.AnimationCurve.easeOut }) {
-//     const height = node.nativeView.effectiveHeight;
-//     const scaleX = node.nativeView.scaleX;
-//     const scaleY = node.nativeView.scaleY;
-//     const translateX = node.nativeView.translateX;
-//     const translateY = node.nativeView.translateY;
-//     return asSvelteTransition(node, delay, duration, easing, t => ({
-//         scale: {
-//             x: scaleX,
-//             y: t * scaleY
-//         },
-//         translate: {
-//             x: translateX,
-//             y: translateY - t * 0.5 * height
-//         }
-//     }));
-// }
-
-export function scale(node, { delay = 0, duration = 400, easing = easings.easeInOutQuart }) {
-    const scaleX = node.nativeView.scaleX;
-    const scaleY = node.nativeView.scaleY;
-    return asSvelteTransition(node, delay, duration, easing, (t) => ({
-        scale: {
-            x: t * scaleX,
-            y: t * scaleY
-        }
-    }));
-}
+// These work as `transition:fade={{ duration: 300 }}` on Svelte 4 and Svelte 5, see ./impl/types.ts
+export const { fade, slide, scale } = impl;
 
 export function conditionalEvent(node, { callback, condition, event }) {
     let toRemove;
@@ -112,16 +69,7 @@ export function conditionalEvent(node, { callback, condition, event }) {
 }
 
 export function createEventDispatcher<EventMap extends Record<string, any> = any>(): EventDispatcher<EventMap> {
-    const component = get_current_component();
-    return (type, event?, options?) => {
-        const callbacks = component.$$.callbacks[type];
-        if (callbacks) {
-            callbacks.slice().forEach((fn) => {
-                fn.call(component, event);
-            });
-        }
-        return true;
-    };
+    return impl.createEventDispatcher() as EventDispatcher<EventMap>;
 }
 export function goBack(options: BackNavigationOptions = {}) {
     const frame = Frame.topmost();

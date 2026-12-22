@@ -1,6 +1,6 @@
 import { InAppBrowser } from '@akylas/nativescript-inappbrowser';
 import { lc } from '@nativescript-community/l';
-import { NativeViewElementNode, createElement } from '@nativescript-community/svelte-native/dom';
+import { NativeViewElementNode, resolveComponentElement as svelteResolveComponentElement } from '@nativescript-community/svelte-native/dom';
 import { AlertDialog, MDCAlertControlerOptions, alert } from '@nativescript-community/ui-dialogs';
 import { SnackBar, SnackBarOptions } from '@nativescript-community/ui-snackbar';
 import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
@@ -8,12 +8,14 @@ import { showPopover } from '@nativescript-community/ui-popover/svelte';
 import { type GridLayout, Utils, type View, type ViewBase } from '@nativescript/core';
 import { AlertOptions } from '@nativescript/core/ui/dialogs/dialogs-common';
 import { debounce } from '@nativescript/core/utils';
-import { flush } from 'svelte/internal';
+import impl from '../svelte/impl';
+
+const flush = impl.flush;
 import type LoadingIndicator__SvelteComponent_ from '@shared/components/LoadingIndicator.svelte';
 import LoadingIndicator from '@shared/components/LoadingIndicator.svelte';
 import type OptionSelect__SvelteComponent_ from '@shared/components/OptionSelect.svelte';
 import { showError } from '@shared/utils/showError';
-import { ComponentProps } from 'svelte';
+import type { ComponentProps, SvelteComponent } from 'svelte';
 import { get } from 'svelte/store';
 import { colors, screenWidthDips } from '~/variables';
 import { navigate } from '@shared/utils/svelte/ui';
@@ -25,11 +27,9 @@ export interface ComponentInstanceInfo<T extends ViewBase = View, U = SvelteComp
     element: NativeViewElementNode<T>;
     viewInstance: U;
 }
-export function resolveComponentElement<T>(viewSpec: typeof SvelteComponent<T>, props?: T): ComponentInstanceInfo {
-    const dummy = createElement('fragment', window.document as any);
-    const viewInstance = new viewSpec({ target: dummy, props });
-    const element = dummy.firstElement() as NativeViewElementNode<View>;
-    return { element, viewInstance };
+// svelte-native mounts the component the Svelte 4 or the Svelte 5 way; the instance has `$destroy` on both
+export function resolveComponentElement<T>(viewSpec: typeof SvelteComponent<T>, props?: T): ComponentInstanceInfo<any, any> {
+    return svelteResolveComponentElement(viewSpec as any, props) as ComponentInstanceInfo<any, any>;
 }
 
 export function createView<T extends View>(claz: new () => T, props: Partial<Pick<T, keyof T>> = {}, events?) {
