@@ -94,7 +94,7 @@ export function settingsTools({ store, journal }: SettingsOptions = {}): Record<
 
     return {
         'settings.list': {
-            description: 'The keys of the app settings, sorted; {query} keeps those that contain it.',
+            description: 'The keys of the app settings, sorted; (query?) keeps those that contain it.',
             handler: async (query?: string) => {
                 const keys = (await getStore()).getAllKeys().sort();
                 return query ? keys.filter((key) => key.toLowerCase().includes(query.toLowerCase())) : keys;

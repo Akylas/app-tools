@@ -4,9 +4,10 @@ export const DEFAULT_PORT = 8099;
 
 export type Platform = 'ios' | 'android';
 
-// an Android emulator reaches the host as 10.0.2.2, an iOS simulator shares its network
-export function defaultHost(platform: Platform) {
-    return platform === 'android' ? '10.0.2.2' : '127.0.0.1';
+// an iOS simulator shares the network of the Mac. An Android device reaches it through `adb reverse tcp:8099 tcp:8099`
+// (Deckhand does it): its own loopback, which the network security config of an app allows for cleartext, unlike 10.0.2.2
+export function defaultHost() {
+    return '127.0.0.1';
 }
 
 export function currentPlatform(): Platform {

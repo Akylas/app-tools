@@ -83,6 +83,13 @@ describe('handshake', () => {
         socket().receive({ type: 'welcome', protocolVersion: 1 });
         expect(onStatus).toHaveBeenCalledWith('connected');
     });
+
+    it('reports why a socket failed', () => {
+        const onStatus = vi.fn();
+        const { socket } = setup({ onStatus });
+        socket().onerror?.('CLEARTEXT communication not permitted');
+        expect(onStatus).toHaveBeenCalledWith('error', 'CLEARTEXT communication not permitted');
+    });
 });
 
 describe('calls', () => {

@@ -50,10 +50,10 @@ afterEach(() => {
 });
 
 describe('startAgentBridge', () => {
-    it('dials the host of an Android emulator and says hello as a native Android app of NativeScript', () => {
+    it('dials the loopback of the device, which adb reverse maps to the host, on Android and says hello as a native Android app of NativeScript', () => {
         const bridge = startAgentBridge({ name: 'demo', WebSocket: FakeSocket });
         latest().onopen?.();
-        expect(latest().url).toBe('ws://10.0.2.2:8099');
+        expect(latest().url).toBe('ws://127.0.0.1:8099');
         const { device } = latest().sent[0];
         expect(device).toMatchObject({ name: 'demo', platform: 'android', protocol: 1, runtime: 'android', framework: 'nativescript' });
         expect(device.deviceId).toMatch(/^[0-9a-f]{32}$/);
@@ -107,6 +107,6 @@ describe('startAgentBridge', () => {
     it('uses the platform WebSocket when the app gives none', () => {
         native.urls.length = 0;
         startAgentBridge({ name: 'demo' }).stop();
-        expect(native.urls).toEqual(['ws://10.0.2.2:8099']);
+        expect(native.urls).toEqual(['ws://127.0.0.1:8099']);
     });
 });

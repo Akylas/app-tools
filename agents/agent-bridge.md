@@ -17,9 +17,9 @@ can be the other end. Code: `app/dev/agentBridge/`.
     }
     ```
 
-3. `ns run ios|android --env.agentBridge`, with the daemon listening on port 8099. An Android emulator reaches the Mac
-   as `10.0.2.2` (default); an iOS simulator as `127.0.0.1` (default); a physical Android phone needs
-   `adb reverse tcp:8099 tcp:8099` and `host: '127.0.0.1'`.
+3. `ns run ios|android --env.agentBridge`, with the daemon listening on port 8099. The app dials `127.0.0.1` (default):
+   an iOS simulator shares the network of the Mac; an Android emulator or phone needs `adb reverse tcp:8099 tcp:8099`
+   (Deckhand does it). `10.0.2.2` would need cleartext traffic allowed by the app's network security config.
 
 ## Tools
 
@@ -30,8 +30,8 @@ can be the other end. Code: `app/dev/agentBridge/`.
 | `screen.press(target)` / `screen.longPress(target)` | `@ref`, id or text; sends the `tap` / `longPress` event to the nearest view that listens |
 | `screen.setValue(target, value)` | Switch, CheckBox, Slider, SegmentedBar, text fields; undone by `bridge.restore` |
 | `screen.scroll(target?, { direction, amount } \| { to } \| { index })` | ScrollView, and lists with `scrollToIndex` |
-| `screen.waitFor(target, timeoutMs?, state?)` | until a view is there (or `'absent'`) |
-| `settings.list / get / set / remove` | `ApplicationSettings`; changes are undone by `bridge.restore` |
+| `screen.waitFor(target, { timeoutMs?, gone? })` | until a view is there (or gone) |
+| `settings.list(query?) / get / set / remove` | `ApplicationSettings`; changes are undone by `bridge.restore` |
 | `app.info`, `app.navigate` | `navigate` only with a `navigate` hook of the app |
 | `bridge.restore`, `bridge.pending` | undo what the agent changed, last first |
 
@@ -52,6 +52,8 @@ state should register its undo in `bridge.journal`.
 
 ## Limits
 
+- A native alert or dialog is not under the page: an app lists its content with the `extraRoots` option (oss-weather: `app/dev/agentTools.ts`). Popovers are not listed yet.
+- A row drawn with spans or an icon font gives its text or a glyph: icons are private-use characters.
 - Text drawn on a canvas (`CanvasLabel`, charts) is not a view: it is not in the snapshot. Use a screenshot.
 - `screen.press` sends the event, it does not touch the screen: a view covered by another one still gets it. A real touch
   is the device tool's.

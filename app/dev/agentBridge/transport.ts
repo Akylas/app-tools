@@ -25,7 +25,7 @@ export interface TransportOptions {
     token?: string;
     drainLogs?: () => LogEntry[];
     now?: () => number;
-    onStatus?: (status: 'connecting' | 'connected' | 'disconnected' | 'stopped', detail?: string) => void;
+    onStatus?: (status: 'connecting' | 'connected' | 'disconnected' | 'error' | 'stopped', detail?: string) => void;
 }
 
 export interface Transport {
@@ -140,7 +140,7 @@ export function createTransport(options: TransportOptions): Transport {
             scheduleReconnect();
         };
         // the close that follows an error does the reconnecting
-        current.onerror = () => {};
+        current.onerror = (reason) => onStatus?.('error', typeof reason === 'string' ? reason : undefined);
     }
 
     return {

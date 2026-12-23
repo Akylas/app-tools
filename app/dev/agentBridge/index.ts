@@ -15,7 +15,7 @@ export interface AgentBridgeOptions {
     name: string;
     // your own tools: JSON in, JSON out. They replace a built-in tool of the same name
     tools?: Record<string, ToolEntry>;
-    // 10.0.2.2 on an Android emulator, 127.0.0.1 on an iOS simulator
+    // 127.0.0.1: an iOS simulator shares the network of the Mac, an Android device needs `adb reverse tcp:8099 tcp:8099`
     host?: string;
     port?: number;
     token?: string;
@@ -38,7 +38,7 @@ export interface AgentBridge {
 
 export function startAgentBridge(options: AgentBridgeOptions): AgentBridge {
     const platform = currentPlatform();
-    const host = options.host ?? defaultHost(platform);
+    const host = options.host ?? defaultHost();
     const url = `ws://${host}:${options.port ?? DEFAULT_PORT}`;
     const journal = createJournal();
     const registry = createRegistry();
