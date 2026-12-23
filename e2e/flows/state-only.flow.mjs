@@ -91,4 +91,11 @@ export default async ({ step, call, expect }) => {
     // 18-19: reading the app
     await expect.result('i18n.lc', ['theme.dark'], darkTitle);
     await expect.result('settings.get', ['design_style', 'string'], otherStyle);
+
+    // 20: leave the app where the flow found it, on the weather page: the units page and the settings page are still open
+    await step('back to the settings', 'app.back');
+    await step('wait for the page', 'app.settle');
+    await step('back to the weather', 'app.back');
+    await step('wait for the page', 'app.settle');
+    await expect.text('menu_button');
 };
