@@ -2,11 +2,13 @@ import type { Journal } from './journal';
 import type { ViewLike } from './tools/screen';
 
 const CLOSE_LABEL = 'close the dialogs, popovers and sheets opened since';
-const CLOSE_WAIT_MS = 1000;
-const POLL_MS = 50;
+// the whole restore waits at most this long for the overlays to unload
+const CLOSE_TIMEOUT_MS = 300;
 
 export interface OverlayOptions {
     journal: Journal;
+    // how long bridge.restore waits, in all, for the overlays it closes to unload
+    closeTimeoutMs?: number;
     // closes an overlay the bridge does not know how to close (a popover, a bottom sheet...): true when it did
     dismiss?: (view: ViewLike) => unknown;
     // the root view of the app: it, its content and the views of its content are not overlays. Dialogs are loaded
@@ -16,6 +18,8 @@ export interface OverlayOptions {
 
 export interface OverlayTracker {
     roots(): ViewLike[];
+    // resolves when the overlay unloads (at once when it is not open), or after timeoutMs
+    untilClosed(view: ViewLike, timeoutMs: number): Promise<void>;
     stop(): void;
 }
 
@@ -43,17 +47,32 @@ function wrap(prototype: object, name: 'callLoaded' | 'callUnloaded', around: (v
     };
 }
 
-function sleep(ms: number) {
-    return new Promise<void>((resolve) => setTimeout(resolve, ms));
-}
-
 // Dialogs, popovers and sheets are loaded as roots, outside the page: follow the views that load without a parent
-export function trackOverlays({ journal, dismiss, appRoot = () => undefined }: OverlayOptions, viewClass: ViewClass): OverlayTracker {
+export function trackOverlays({ journal, dismiss, appRoot = () => undefined, closeTimeoutMs = CLOSE_TIMEOUT_MS }: OverlayOptions, viewClass: ViewClass): OverlayTracker {
     const opened = new Set<ViewLike>();
+    const unloadWaiters = new Map<ViewLike, Set<() => void>>();
     // a view that unloaded without telling us (a dialog torn down by the platform) is closed too
     const isOpen = (view: ViewLike) => opened.has(view) && view.isLoaded !== false;
 
-    async function close(view: ViewLike) {
+    // resolves when the view unloads (the event), at once when it is not open, or after timeoutMs
+    function untilClosed(view: ViewLike, timeoutMs: number) {
+        if (!isOpen(view) || timeoutMs <= 0) {
+            return Promise.resolve();
+        }
+        return new Promise<void>((resolve) => {
+            const waiters = unloadWaiters.get(view) ?? new Set<() => void>();
+            unloadWaiters.set(view, waiters);
+            const done = () => {
+                clearTimeout(timer);
+                waiters.delete(done);
+                resolve();
+            };
+            const timer = setTimeout(done, timeoutMs);
+            waiters.add(done);
+        });
+    }
+
+    async function dismissView(view: ViewLike) {
         const handled = await dismiss?.(view);
         if (!handled) {
             if (typeof view.closeModal === 'function') {
@@ -62,17 +81,16 @@ export function trackOverlays({ journal, dismiss, appRoot = () => undefined }: O
                 view.bindingContext.closeCallback();
             }
         }
-        for (let waited = 0; isOpen(view) && waited < CLOSE_WAIT_MS; waited += POLL_MS) {
-            await sleep(POLL_MS);
-        }
     }
 
+    // last opened first, then one wait for all of them, within one budget
     async function closeAll() {
-        for (const view of [...opened].reverse()) {
-            if (isOpen(view)) {
-                await close(view);
-            }
+        const views = [...opened].reverse().filter(isOpen);
+        const deadline = Date.now() + closeTimeoutMs;
+        for (const view of views) {
+            await dismissView(view);
         }
+        await Promise.all(views.map((view) => untilClosed(view, deadline - Date.now())));
     }
 
     const restoreLoaded = wrap(viewClass.prototype, 'callLoaded', (view) => {
@@ -88,8 +106,10 @@ export function trackOverlays({ journal, dismiss, appRoot = () => undefined }: O
     });
     const restoreUnloaded = wrap(viewClass.prototype, 'callUnloaded', (view) => {
         opened.delete(view);
+        unloadWaiters.get(view)?.forEach((done) => done());
     });
     return {
+        untilClosed,
         roots: () => [...opened].filter((view) => view.isLoaded !== false),
         stop() {
             restoreLoaded();

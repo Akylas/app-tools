@@ -112,6 +112,46 @@ describe('trackOverlays', () => {
         tracker.stop();
     });
 
+    it('caps the whole restore, whatever the number of views that do not close', async () => {
+        const { FakeView } = makeViewClass();
+        const journal = createJournal();
+        const tracker = trackOverlays({ journal, dismiss: () => true, closeTimeoutMs: 120 }, FakeView);
+        for (let count = 0; count < 4; count++) {
+            new FakeView().callLoaded();
+        }
+        const started = Date.now();
+        await journal.restore();
+        expect(Date.now() - started).toBeLessThan(400);
+        tracker.stop();
+    });
+
+    it('resolves on the unload event of the view, without a polling delay', async () => {
+        const { FakeView } = makeViewClass();
+        const journal = createJournal();
+        const dialog = new FakeView();
+        const tracker = trackOverlays({ journal, dismiss: () => setTimeout(() => dialog.callUnloaded(), 5) }, FakeView);
+        dialog.callLoaded();
+        const started = Date.now();
+        await journal.restore();
+        expect(Date.now() - started).toBeLessThan(40);
+        tracker.stop();
+    });
+
+    it('lets a press wait for an overlay to close, and not at all for one that is already closed', async () => {
+        const { FakeView } = makeViewClass();
+        const dialog = new FakeView();
+        const tracker = trackOverlays({ journal: createJournal() }, FakeView);
+        dialog.callLoaded();
+        const closing = tracker.untilClosed(dialog, 1000);
+        setTimeout(() => dialog.callUnloaded(), 5);
+        const started = Date.now();
+        await closing;
+        expect(Date.now() - started).toBeLessThan(40);
+        await tracker.untilClosed(dialog, 1000);
+        expect(Date.now() - started).toBeLessThan(60);
+        tracker.stop();
+    });
+
     it('puts the lifecycle back on stop', () => {
         const { FakeView } = makeViewClass();
         const before = FakeView.prototype.callLoaded;
