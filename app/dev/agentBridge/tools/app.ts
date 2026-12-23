@@ -11,6 +11,8 @@ export interface AppToolsOptions {
     device?: () => Promise<Record<string, unknown>>;
     journal?: Journal;
     animations?: AnimationsController;
+    // resolves when the frames are done navigating, or after timeoutMs
+    settleFrame?: (timeoutMs: number) => Promise<void>;
 }
 
 async function nativeScriptDevice() {
@@ -19,11 +21,29 @@ async function nativeScriptDevice() {
     return { os: Device.os, osVersion: Device.osVersion, model: Device.model, screen: { width: widthDIPs, height: heightDIPs, scale } };
 }
 
-export function appTools({ info = {}, navigate, device = nativeScriptDevice, journal, animations = navigationAnimations }: AppToolsOptions = {}): Record<string, ToolEntry> {
+const SETTLE_POLL_MS = 16;
+
+// the frame has an executing context for as long as it navigates
+async function nativeScriptSettle(timeoutMs: number) {
+    const { Frame } = await import('@nativescript/core');
+    for (let waited = 0; Frame && Reflect.get(Frame.topmost() ?? {}, '_executingContext') && waited < timeoutMs; waited += SETTLE_POLL_MS) {
+        await new Promise((resolve) => setTimeout(resolve, SETTLE_POLL_MS));
+    }
+}
+
+export function appTools({ info = {}, navigate, device = nativeScriptDevice, journal, animations = navigationAnimations, settleFrame = nativeScriptSettle }: AppToolsOptions = {}): Record<string, ToolEntry> {
     const tools: Record<string, ToolEntry> = {
         'app.info': {
             description: 'About the app and the device it runs on.',
             handler: async () => ({ ...info, ...(await device()) })
+        },
+        'app.settle': {
+            description: 'Waits until the frame is not navigating anymore: (timeoutMs = 3000). Call it after app.navigate or app.back, the frame queues what it is given.',
+            handler: async (timeoutMs = 3000) => {
+                const started = Date.now();
+                await settleFrame(timeoutMs);
+                return { waitedMs: Date.now() - started };
+            }
         },
         'app.setAnimations': {
             description: 'Optional fast mode: turns the animation of the page transitions on or off for every frame: (enabled). They are on, as in production, until this is called with false; bridge.restore turns them back on.',

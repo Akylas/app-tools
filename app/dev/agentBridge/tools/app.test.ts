@@ -37,6 +37,16 @@ describe('app tools', () => {
         expect(current).toBe(true);
     });
 
+    it('waits for the frame to stop navigating and says how long it waited', async () => {
+        const settleFrame = vi.fn(async (_timeoutMs: number) => {
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        });
+        const tools = appTools({ settleFrame });
+        const result = (await call(tools, 'app.settle', 1500)) as { waitedMs: number };
+        expect(settleFrame).toHaveBeenCalledWith(1500);
+        expect(result.waitedMs).toBeGreaterThanOrEqual(15);
+    });
+
     it('has no navigate tool when the app gave no hook', () => {
         expect(appTools()).not.toHaveProperty('app.navigate');
     });

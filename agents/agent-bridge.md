@@ -45,15 +45,56 @@ it from its icon maps with `--env.agentBridge`), `dismissOverlay(view)` (closes 
 
 ## Speed
 
-The tools themselves take 1–15 ms; what a UI flow spends its time on is the app: page transitions (200–500 ms each), a
-dialog closing, a page that takes a tap only some 250 ms after it appeared (the press waits for that after a
-navigation, it was lost otherwise), and the app reacting to a setting. `bridge.restore` waits for the overlays it closes
-on their unload events, 300 ms at most in all. Flows in `e2e/flows`: `weather-tour` presses through the screens,
-`tour-state` reaches them with `app.navigate` and `settings.set`; `BRIDGE_FLOW_ANIMATIONS=off` runs either with the fast
-mode. Measured on an Android emulator and an iOS simulator (two runs each, in seconds): UI-level tour 7.5 / 12.9, with
-animations off 6.9 / 9.7; state-level tour 4.5 / 7.0, with animations off 3.5 / 4.6. The same tour with `agent-device` as
-a script: 15.5 / 14.5. State-level flows are where a large factor is realistic, a UI-level one is bounded by the app's
-animations.
+The tools themselves take 1–15 ms; what a UI flow spends its time on is the app: page transitions (200–800 ms each,
+iOS is the slow one), a dialog closing, and the app reacting to a setting. A press right after a page change is lost when
+it comes less than 500 ms after the navigation that opened the page: the `navigate` helper of the apps is throttled
+(`tools/app/utils/svelte/ui.ts`), whatever the animation. A press waits for that gap, so a UI-level flow costs at least
+500 ms per page change; `app.navigate` and `app.back` are not throttled. `bridge.restore` waits for the overlays it
+closes on their unload events, 300 ms at most in all (the rest of its time is the app reacting to the settings it puts
+back).
+
+Flows in `e2e/flows`: `weather-tour` presses through the screens, `state-only` never presses through the navigation UI
+(`settings.set`, `app.navigate`, the `ui.*` tools, state read back with `app.state` and `settings.get`).
+`BRIDGE_FLOW_ANIMATIONS=off` runs either with the opt-in fast mode. Measured on an Android emulator and an iOS simulator
+(two runs each, seconds, animations as in production / animations off):
+
+| | Android | iOS |
+| --- | --- | --- |
+| `weather-tour` (UI) | 7.8 / 7.8 | 10.5 / 9.4–9.8 |
+| `state-only` | 2.9 / 2.3 | 5.4–5.5 / 3.5 |
+| the UI tour with `agent-device`, as a script | 15.1–15.5 | 14.5 (the other run failed) |
+
+A state-level flow is where a large factor is realistic (5–6.5x against `agent-device` on Android, 2.7x on iOS, 4x with
+the animations off); a UI-level one is bounded by the throttle and the animations of the app (1.4–2x).
+
+## Cost
+
+What an agent reads and writes for the same ~18 steps, in characters of commands and outputs (approx tokens =
+characters / 4). Measured by replaying the steps through the CLI and with the `agent-device` script;
+no model was involved.
+
+| Scenario | Android calls | Android chars (≈ tokens) | iOS calls | iOS chars (≈ tokens) |
+| --- | --- | --- | --- | --- |
+| `agent-bridge run <flow>`, UI tour | 1 | 1.9 k (0.5 k) | 1 | 2.0 k (0.5 k) |
+| `agent-bridge run <flow>`, state-only | 1 | 2.1 k (0.5 k) | 1 | 2.1 k (0.5 k) |
+| agent + bridge, snapshot after every action, UI tour | 34 | 35.3 k (8.8 k) | 36 | 47.2 k (11.8 k) |
+| agent + bridge, snapshot after every action, state-level | 41 | 23.4 k (5.8 k) | 41 | 27.0 k (6.7 k) |
+| agent + bridge, targeted checks only, UI tour | 20 | 4.0 k (1.0 k) | 21 | 4.7 k (1.2 k) |
+| agent + bridge, targeted checks only, state-level | 33 | 4.8 k (1.2 k) | 33 | 4.8 k (1.2 k) |
+| agent + `agent-device`, UI tour (snapshot before every action) | 42 | ≈ 20.0 k (5.0 k) | 42 | ≈ 57.4 k (14.3 k) |
+
+Caveats: the `agent-device` figures are the script of the tour (commands counted at ~20 characters each); it cannot set
+a setting or navigate by route, so it has no state-level scenario and checks only what is on screen. On iOS it needed a
+screenshot for the popover rows and the theme dialog, which are not in its tree: a screenshot costs tokens that are not
+counted here. Deckhand's `view_tree` + `tap_view` were not run (Deckhand was not started): the `agent-device` figures are
+the proxy. "Targeted checks only" is an agent that knows the screen and reads back just what it asserts; the full
+snapshot is bigger than an accessibility snapshot because it lists the canvas views of the lists.
+
+Conclusion: with a model in the loop the bridge is not cheaper than `agent-device` if it snapshots after every action
+(1.8x more characters on Android, 0.8x on iOS); it is 5–12x cheaper when it reads only what it asserts, because it
+addresses views by id, text or icon name and reads settings and state directly. The large saving is the flow file:
+about 2 k characters for a whole run, which needs no model at all: 10–25x less than the same tour in the loop with
+snapshots, and 2x less than the lean loop.
 
 ## Never in production
 
