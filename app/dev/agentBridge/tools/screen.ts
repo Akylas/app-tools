@@ -29,8 +29,8 @@ export interface ScreenHost {
     // a real touch at the centre of the view held for holdMs, where the platform lets us: false when it does not
     touch?(view: ViewLike, holdMs: number): Promise<boolean>;
     // resolves once the screen takes touches again: a page transition ignores them. startWindowMs: after a press, how long
-    // to wait for a transition that has not started yet
-    settle?(startWindowMs?: number): Promise<void>;
+    // to wait for a transition that has not started yet. Says whether a navigation was seen
+    settle?(startWindowMs?: number): Promise<boolean | void>;
 }
 
 export interface ScreenOptions {
@@ -76,7 +76,8 @@ const PRESS_START_WINDOW_MS = 60;
 // the longest we wait for the overlay a press was made in to close
 const AFTER_OVERLAY_PRESS_MS = 450;
 const SETTLE_POLL_MS = 16;
-const PAGE_READY_MS = 250;
+// the throttle of `navigate` in tools/app/utils/svelte/ui.ts
+const NAVIGATION_THROTTLE_MS = 500;
 const TAP_HOLD_MS = 40;
 const LONG_PRESS_HOLD_MS = 700;
 
@@ -122,11 +123,7 @@ async function nativeScriptHost(): Promise<ScreenHost> {
                 navigated = true;
                 await sleep(SETTLE_POLL_MS);
             }
-            // a page that has just appeared takes a tap only some 200 ms after its transition ended (measured on Android,
-            // there is no event for it): the first tap on a list of the page is lost before
-            if (navigated) {
-                await sleep(PAGE_READY_MS);
-            }
+            return navigated;
         },
         touch: async (view, holdMs) => (Device.os === 'Android' ? dispatchAndroidTouch(view, holdMs) : false)
     };
@@ -373,6 +370,7 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
     let hostPromise: Promise<ScreenHost> | undefined;
     let refs = new Map<number, ViewLike>();
     let lastRef = 0;
+    let lastNavigationAt = 0;
 
     function getHost() {
         if (!hostPromise) {
@@ -495,6 +493,13 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
 
     async function dispatch(target: string, eventName: string, holdMs: number, extra: (view: ViewLike) => object = () => ({})) {
         await (await getHost()).settle?.();
+        // the navigate helper of the apps (tools/app/utils/svelte/ui.ts) is throttled: a navigation that comes less than
+        // NAVIGATION_THROTTLE_MS after the last one is dropped, whatever the animation. That, not the page, is why a press
+        // right after a page change was lost
+        const sinceNavigation = Date.now() - lastNavigationAt;
+        if (sinceNavigation < NAVIGATION_THROTTLE_MS) {
+            await sleep(NAVIGATION_THROTTLE_MS - sinceNavigation);
+        }
         const found = await find(target);
         const view = listening(found, eventName);
         const problem = await whyNotPressable(target, found, view);
@@ -502,6 +507,7 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
             throw new Error(`'${target}' ${problem}`);
         }
         const host = await getHost();
+        const pressedAt = Date.now();
         const touched = !!host.touch && !!geometryOf(found) && (await host.touch(found, holdMs));
         if (!touched) {
             const event = { eventName, object: view, ...extra(view) };
@@ -515,7 +521,9 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
         if (overlay) {
             await (options.overlayClosed ? options.overlayClosed(overlay, AFTER_OVERLAY_PRESS_MS) : sleep(AFTER_OVERLAY_PRESS_MS));
         }
-        await host.settle?.(PRESS_START_WINDOW_MS);
+        if (await host.settle?.(PRESS_START_WINDOW_MS)) {
+            lastNavigationAt = pressedAt;
+        }
         return result;
     }
 

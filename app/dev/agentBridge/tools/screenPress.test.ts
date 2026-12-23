@@ -213,6 +213,20 @@ describe('screen.press like a finger', () => {
         expect(order).toEqual(['settle', 'touch', 'settle']);
     });
 
+    it('lets the navigate throttle of the app pass after a press that navigated, and only then', async () => {
+        const settle = vi.fn(async () => true);
+        const { call } = setup([page], { settle });
+        await call('screen.press', 'save');
+        const started = Date.now();
+        await call('screen.press', 'save');
+        expect(Date.now() - started).toBeGreaterThanOrEqual(400);
+        const idle = setup([page], { settle: async () => false });
+        await idle.call('screen.press', 'save');
+        const restarted = Date.now();
+        await idle.call('screen.press', 'save');
+        expect(Date.now() - restarted).toBeLessThan(200);
+    });
+
     it('waits for the overlay a press was made in to close, not for a fixed time, and not for a page view', async () => {
         const overlayClosed = vi.fn(async () => {});
         const dialog: Spec = { type: 'GridLayout', id: 'dialog', rect: [50, 50, 300, 300], children: [{ type: 'Button', id: 'ok', text: 'Ok', rect: [60, 60, 100, 40], listeners: ['tap'] }] };
