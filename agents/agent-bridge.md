@@ -25,18 +25,22 @@ can be the other end. Code: `app/dev/agentBridge/`.
 
 | | |
 | --- | --- |
-| `screen.snapshot({ all?, maxDepth? })` | one line per useful view: `@ref Class #id "text" [x,y,w,h] flags`; refs are valid until the next snapshot |
+| `screen.snapshot({ all?, maxDepth? })` | one line per useful view: `@ref Class #id "text" [x,y,w,h] flags`; refs are valid until the next snapshot. The text is the accessibility label, the text, the formatted text, the html or the spans of a `CanvasLabel`; the glyphs of an icon font show as `[mdi-heart]` with `iconFonts`. Dialogs, popovers, bottom sheets and modals are listed after the page |
 | `screen.findText(text)` | the snapshot lines whose text or id has it |
-| `screen.press(target)` / `screen.longPress(target)` | `@ref`, id or text; sends the `tap` / `longPress` event to the nearest view that listens |
-| `screen.setValue(target, value)` | Switch, CheckBox, Slider, SegmentedBar, text fields; undone by `bridge.restore` |
+| `screen.press(target)` / `screen.longPress(target)` | `@ref`, id or text. Like a finger: refused (with the reason, and the covering view) for a view that is detached, hidden, disabled, without size or covered at its centre. On Android a real touch (down, hold, up) goes through the window of the view; on iOS the tap or long press reaches the observers of the nearest view that listens. Waits for the page transition before, and for the dialog or page it started after |
+| `screen.setValue(target, value)` | Switch, CheckBox, Slider, SegmentedBar, text fields; undone by `bridge.restore` (not for a view that is gone: set the setting back) |
 | `screen.scroll(target?, { direction, amount } \| { to } \| { index })` | ScrollView, and lists with `scrollToIndex` |
 | `screen.waitFor(target, { timeoutMs?, gone? })` | until a view is there (or gone) |
-| `settings.list(query?) / get / set / remove` | `ApplicationSettings`; changes are undone by `bridge.restore` |
+| `settings.list(query?) / get / set(key, value, { restoreTo? }) / remove` | `ApplicationSettings`; the app hears of a change as of any change of its store. Changes are undone by `bridge.restore`; a key that did not exist is removed, or set to `restoreTo` when the app does not hear of a removal |
 | `app.info`, `app.navigate` | `navigate` only with a `navigate` hook of the app |
-| `bridge.restore`, `bridge.pending` | undo what the agent changed, last first |
+| `bridge.restore`, `bridge.pending` | undo what the agent changed, last first, and close the dialogs, popovers, sheets and modals opened since |
 
 Your own tools are any function, JSON in and out; one with the name of a built-in replaces it. A tool that changes
 state should register its undo in `bridge.journal`.
+
+`startAgentBridge` options for the screen: `iconFonts` (font family → glyph → name, built by the app: oss-weather defines
+it from its icon maps with `--env.agentBridge`), `dismissOverlay(view)` (closes a popover or a sheet the way the app does),
+`extraRoots()` for a view the bridge does not find by itself.
 
 ## Never in production
 
@@ -52,11 +56,12 @@ state should register its undo in `bridge.journal`.
 
 ## Limits
 
-- A native alert or dialog is not under the page: an app lists its content with the `extraRoots` option (oss-weather: `app/dev/agentTools.ts`). Popovers are not listed yet.
-- A row drawn with spans or an icon font gives its text or a glyph: icons are private-use characters.
-- Text drawn on a canvas (`CanvasLabel`, charts) is not a view: it is not in the snapshot. Use a screenshot.
-- `screen.press` sends the event, it does not touch the screen: a view covered by another one still gets it. A real touch
-  is the device tool's.
-- `settings.set` writes the store, an app that reacts to its own settings needs a tool that does what its settings
-  screen does.
+- Text drawn in an `onDraw` callback (charts, custom canvases, the daily rows of oss-weather) is not a view or a shape:
+  it is not in the snapshot. Expose the data behind it with an app tool, or take a screenshot. `CanvasLabel` spans are read.
+- A native confirm or alert made of text only (`confirm()`, `alert()` without a view) is not a NativeScript view either:
+  the device tool answers it.
+- iOS has no way to inject a touch from inside the app: `screen.press` and `longPress` call the handlers of the view.
+  Android dispatches a real `MotionEvent`.
+- `screen.setValue` sets the view, a row of a list can be reused for another one: prefer `settings.set` for a setting.
 - `settings.get` without a type guesses it, which iOS does badly: give the type.
+- A dialog being dismissed ignores a back press on iOS: a press in a dialog or a popover is followed by a pause.

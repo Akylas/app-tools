@@ -1,6 +1,7 @@
 import { DEFAULT_PORT, currentPlatform, defaultHost, randomId, simulatorUdid } from './environment';
 import { type Journal, createJournal } from './journal';
 import { collectLogs } from './logs';
+import { type OverlayOptions, type OverlayTracker, trackOverlays } from './overlays';
 import { PROTOCOL_VERSION } from './protocol';
 import { type Registry, type ToolEntry, createRegistry } from './registry';
 import { AGENT_BRIDGE_SENTINEL } from './sentinel';
@@ -26,7 +27,12 @@ export interface AgentBridgeOptions {
     info?: AppToolsOptions['info'];
     settingsStore?: SettingsOptions['store'];
     screenHost?: ScreenOptions['host'];
+    // views outside the page the bridge cannot find itself. Dialogs, popovers, sheets and modals are found as they load
     extraRoots?: ScreenOptions['extraRoots'];
+    // closes an overlay on bridge.restore when the default (closeModal, closeCallback) does not: returns true when it did
+    dismissOverlay?: OverlayOptions['dismiss'];
+    // font family -> glyph -> name of the icon fonts of the app: icon glyphs show as [name] in the snapshot
+    iconFonts?: ScreenOptions['iconFonts'];
 }
 
 export interface AgentBridge {
@@ -42,8 +48,17 @@ export function startAgentBridge(options: AgentBridgeOptions): AgentBridge {
     const url = `ws://${host}:${options.port ?? DEFAULT_PORT}`;
     const journal = createJournal();
     const registry = createRegistry();
+    let overlays: OverlayTracker | undefined;
+    let stopped = false;
+    import('@nativescript/core')
+        .then(({ Application, View }) => {
+            if (!stopped && View?.prototype) {
+                overlays = trackOverlays({ journal, dismiss: options.dismissOverlay, appRoot: () => Application.getRootView() }, View);
+            }
+        })
+        .catch((error) => console.error('agent-bridge: cannot follow the dialogs', error));
     registry.addAll({
-        ...screenTools({ host: options.screenHost, extraRoots: options.extraRoots, journal }),
+        ...screenTools({ host: options.screenHost, extraRoots: () => [...(overlays?.roots() ?? []), ...(options.extraRoots?.() ?? [])], iconFonts: options.iconFonts, journal }),
         ...settingsTools({ store: options.settingsStore, journal }),
         ...appTools({ info: { name: options.name, ...options.info }, navigate: options.navigate }),
         'bridge.restore': { description: 'Undoes what the agent changed, last change first.', handler: () => journal.restore() },
@@ -75,6 +90,8 @@ export function startAgentBridge(options: AgentBridgeOptions): AgentBridge {
         journal,
         sendEvent: transport.sendEvent,
         stop() {
+            stopped = true;
+            overlays?.stop();
             transport.stop();
             logs.stop();
         }

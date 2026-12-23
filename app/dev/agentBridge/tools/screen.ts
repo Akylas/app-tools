@@ -1,3 +1,4 @@
+import { type IconFonts, createIconNamer } from '../icons';
 import type { Journal } from '../journal';
 import type { ToolEntry } from '../registry';
 
@@ -25,12 +26,18 @@ export interface ScreenHost {
     // back to front: the page first, then the modals and sheets above it
     roots(): ViewLike[];
     longPressType: number;
+    // a real touch at the centre of the view held for holdMs, where the platform lets us: false when it does not
+    touch?(view: ViewLike, holdMs: number): Promise<boolean>;
+    // resolves once the screen takes touches again: a page transition ignores them
+    settle?(): Promise<void>;
 }
 
 export interface ScreenOptions {
     host?: ScreenHost | (() => Promise<ScreenHost>);
     // views the page and modals do not reach, such as the content of a native alert: after them in the snapshot
     extraRoots?: () => ViewLike[];
+    // the icon fonts of the app (font family -> glyph -> name): the glyphs of a text show as [name]
+    iconFonts?: IconFonts | (() => IconFonts);
     journal?: Journal;
 }
 
@@ -60,15 +67,50 @@ const LONG_PRESS_BEGAN = 1;
 // GestureTypes of @nativescript/core
 const GESTURE_TYPES: Record<string, number> = { tap: 1, longPress: 64 };
 
+const SETTLE_TIMEOUT_MS = 3000;
+const AFTER_PRESS_MS = 80;
+const AFTER_OVERLAY_PRESS_MS = 450;
+const TAP_HOLD_MS = 40;
+const LONG_PRESS_HOLD_MS = 700;
+
+// Android: the down and up events go through the window of the view, so its own hit testing and gesture detectors see them
+async function dispatchAndroidTouch(view: ViewLike, holdMs: number) {
+    const native = view.nativeViewProtected;
+    if (!native || typeof native.getLocationInWindow !== 'function') {
+        return false;
+    }
+    const location = Array.create('int', 2);
+    native.getLocationInWindow(location);
+    const x = location[0] + native.getWidth() / 2;
+    const y = location[1] + native.getHeight() / 2;
+    const root = native.getRootView();
+    const downTime = android.os.SystemClock.uptimeMillis();
+    const down = android.view.MotionEvent.obtain(downTime, downTime, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+    root.dispatchTouchEvent(down);
+    await sleep(holdMs);
+    const up = android.view.MotionEvent.obtain(downTime, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_UP, x, y, 0);
+    root.dispatchTouchEvent(up);
+    down.recycle();
+    up.recycle();
+    return true;
+}
+
 async function nativeScriptHost(): Promise<ScreenHost> {
-    const { Application, Frame, GestureTypes } = await import('@nativescript/core');
+    const { Application, Device, Frame, GestureTypes } = await import('@nativescript/core');
     return {
         roots() {
             const page = Frame.topmost()?.currentPage;
             const modals = Application.getRootView()?._getRootModalViews?.() ?? [];
             return [...(page ? [page] : []), ...modals];
         },
-        longPressType: GestureTypes.longPress
+        longPressType: GestureTypes.longPress,
+        async settle() {
+            // the frame has an executing context for as long as it navigates
+            for (let waited = 0; Reflect.get(Frame.topmost() ?? {}, '_executingContext') && waited < SETTLE_TIMEOUT_MS; waited += POLL_MS) {
+                await sleep(POLL_MS);
+            }
+        },
+        touch: async (view, holdMs) => (Device.os === 'Android' ? dispatchAndroidTouch(view, holdMs) : false)
     };
 }
 
@@ -103,8 +145,36 @@ function formattedTextOf(formattedText: any) {
     return text === '[object Object]' ? '' : text;
 }
 
+function collectShapeText(shape: any, owner: ViewLike, parts: string[]) {
+    if (shape?.spans?.forEach) {
+        shape.spans.forEach((child: unknown) => collectShapeText(child, owner, parts));
+        return;
+    }
+    let value: unknown;
+    try {
+        value = typeof shape?.getText === 'function' ? shape.getText(owner) : shape?.text;
+    } catch {
+        // a span that cannot resolve its text yet
+    }
+    if (typeof value === 'string' && value.trim()) {
+        parts.push(value);
+    } else if (typeof value === 'number') {
+        parts.push(String(value));
+    }
+}
+
+// the text of the spans and groups of a CanvasLabel (or any canvas with text shapes). Text drawn in onDraw is not there to read
+function shapesText(view: ViewLike) {
+    const parts: string[] = [];
+    view.shapes?.forEach?.((shape: unknown) => collectShapeText(shape, view, parts));
+    return parts.join(' ');
+}
+
 // a label can hold its text as a formatted text or as html: the plain `text` is then blank
 function textOf(view: ViewLike) {
+    if (typeof view.accessibilityLabel === 'string' && view.accessibilityLabel.trim()) {
+        return view.accessibilityLabel;
+    }
     if (typeof view.text === 'string' && view.text.trim()) {
         return view.text;
     }
@@ -114,6 +184,10 @@ function textOf(view: ViewLike) {
     }
     if (typeof view.html === 'string' && view.html.trim()) {
         return stripHtml(view.html);
+    }
+    const shapes = shapesText(view);
+    if (shapes) {
+        return shapes;
     }
     return typeof view.text === 'string' ? view.text : '';
 }
@@ -134,6 +208,90 @@ function rectOf(view: ViewLike) {
         // a view that is not laid out yet has no rect
     }
     return '';
+}
+
+interface Rect {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+function geometryOf(view: ViewLike): Rect | undefined {
+    try {
+        const location = view.getLocationOnScreen?.();
+        const size = view.getActualSize?.();
+        return location && size ? { x: location.x, y: location.y, width: size.width, height: size.height } : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+function containsPoint(rect: Rect, x: number, y: number) {
+    return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
+}
+
+function isWithin(inner: ViewLike, outer: ViewLike) {
+    for (let current: ViewLike | null | undefined = inner; current; current = current.parent) {
+        if (current === outer) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function rootOf(view: ViewLike) {
+    let current = view;
+    while (current.parent) {
+        current = current.parent;
+    }
+    return current;
+}
+
+// the view drawn on top at the point: later children are above earlier ones
+function deepestAt(view: ViewLike, x: number, y: number): ViewLike | undefined {
+    const rect = geometryOf(view);
+    if (!isVisible(view) || !rect || !containsPoint(rect, x, y)) {
+        return undefined;
+    }
+    const children: ViewLike[] = [];
+    view.eachChild((child) => {
+        children.push(child);
+    });
+    for (let index = children.length - 1; index >= 0; index--) {
+        const hit = deepestAt(children[index], x, y);
+        if (hit) {
+            return hit;
+        }
+    }
+    return view;
+}
+
+// what would take a touch at the centre of the view instead of it: a view of another root above it (a dialog, a popover),
+// or a view of its own root that listens to touches and is not part of it
+function coveringView(target: ViewLike, rootsBackToFront: ViewLike[]) {
+    const rect = geometryOf(target);
+    if (!rect) {
+        return undefined;
+    }
+    const x = rect.x + rect.width / 2;
+    const y = rect.y + rect.height / 2;
+    const targetRoot = rootsBackToFront.find((root) => isWithin(target, root)) ?? rootOf(target);
+    for (let index = rootsBackToFront.length - 1; index >= 0; index--) {
+        const root = rootsBackToFront[index];
+        const hit = deepestAt(root, x, y);
+        if (!hit) {
+            continue;
+        }
+        if (root !== targetRoot) {
+            return hit;
+        }
+        if (isWithin(hit, target) || isWithin(target, hit)) {
+            return undefined;
+        }
+        return listensTo(hit, 'tap') || listensTo(hit, 'longPress') || hit.hasListeners?.('touch') ? hit : undefined;
+    }
+    return undefined;
 }
 
 function isScrollable(view: ViewLike) {
@@ -192,6 +350,8 @@ function sleep(ms: number) {
 
 export function screenTools(options: ScreenOptions = {}): Record<string, ToolEntry> {
     const { journal } = options;
+    const nameIcons = createIconNamer(options.iconFonts);
+    const labelOf = (view: ViewLike) => nameIcons(textOf(view), view.fontFamily ?? view.style?.fontFamily);
     let hostPromise: Promise<ScreenHost> | undefined;
     let refs = new Map<number, ViewLike>();
     let lastRef = 0;
@@ -214,8 +374,15 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
         return lastRef;
     }
 
+    // the page and the modals first, then the overlays the app tells about (several lists can hold the same root)
+    function rootsOf(host: ScreenHost) {
+        const roots = [...new Set([...host.roots(), ...(options.extraRoots?.() ?? [])])];
+        // a root that holds another one (the root view of the app, which holds the page) is not an overlay
+        return roots.filter((root) => !roots.some((other) => other !== root && isWithin(other, root)));
+    }
+
     function describe(view: ViewLike, ref: number) {
-        const text = textOf(view);
+        const text = labelOf(view);
         return [`@${ref}`, typeNameOf(view), view.id && `#${view.id}`, text && `"${shorten(text)}"`, rectOf(view), ...flagsOf(view)].filter(Boolean).join(' ');
     }
 
@@ -235,7 +402,7 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
             }
             view.eachChild((child) => visit(child, printed ? depth + 1 : depth, false));
         };
-        [...host.roots(), ...(options.extraRoots?.() ?? [])].forEach((root) => visit(root, 0, true));
+        rootsOf(host).forEach((root) => visit(root, 0, true));
         return entries;
     }
 
@@ -248,7 +415,7 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
                 view.eachChild((child) => visit(child));
             }
         };
-        [...host.roots(), ...(options.extraRoots?.() ?? [])].reverse().forEach(visit);
+        rootsOf(host).reverse().forEach(visit);
         return views;
     }
 
@@ -265,8 +432,8 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
         const views = await visibleViews();
         return (
             views.find((view) => view.id === target) ??
-            views.find((view) => textOf(view).trim().toLowerCase() === wanted) ??
-            views.find((view) => textOf(view).toLowerCase().includes(wanted))
+            views.find((view) => labelOf(view).trim().toLowerCase() === wanted) ??
+            views.find((view) => labelOf(view).toLowerCase().includes(wanted))
         );
     }
 
@@ -287,12 +454,49 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
         return view;
     }
 
-    async function dispatch(target: string, eventName: string, extra: (view: ViewLike) => object = () => ({})) {
-        const view = listening(await find(target), eventName);
-        const event = { eventName, object: view, ...extra(view) };
-        view.notify(event);
-        observersOf(view, eventName).forEach(({ callback, context }) => callback?.call(context, { ...event, type: GESTURE_TYPES[eventName] }));
-        return { [eventName]: describe(view, refOf(view)) };
+    // why a real finger could not press the view, if so
+    async function whyNotPressable(target: string, found: ViewLike, listener: ViewLike) {
+        if (found.isLoaded === false) {
+            return 'is not attached to a loaded page';
+        }
+        for (let current: ViewLike | null | undefined = found; current; current = current.parent) {
+            if (!isVisible(current)) {
+                return 'is hidden';
+            }
+        }
+        if (found.isEnabled === false || listener.isEnabled === false) {
+            return 'is disabled';
+        }
+        const rect = geometryOf(found);
+        if (rect && (rect.width <= 0 || rect.height <= 0)) {
+            return 'has no size';
+        }
+        const cover = coveringView(found, rootsOf(await getHost()));
+        return cover ? `is covered by ${describe(cover, refOf(cover))}` : undefined;
+    }
+
+    async function dispatch(target: string, eventName: string, holdMs: number, extra: (view: ViewLike) => object = () => ({})) {
+        await (await getHost()).settle?.();
+        const found = await find(target);
+        const view = listening(found, eventName);
+        const problem = await whyNotPressable(target, found, view);
+        if (problem) {
+            throw new Error(`'${target}' ${problem}`);
+        }
+        const host = await getHost();
+        const touched = !!host.touch && !!geometryOf(found) && (await host.touch(found, holdMs));
+        if (!touched) {
+            const event = { eventName, object: view, ...extra(view) };
+            view.notify(event);
+            observersOf(view, eventName).forEach(({ callback, context }) => callback?.call(context, { ...event, type: GESTURE_TYPES[eventName] }));
+        }
+        const result = { [eventName]: describe(view, refOf(view)), ...(touched ? { via: 'touch' } : {}) };
+        // what the press started (a dialog that closes, a page that slides) is async: give it time to begin, then wait for it to end
+        // a press in a dialog or a popover usually closes it, which UIKit takes a moment to do: a pop during it hangs the frame
+        const inOverlay = !host.roots().some((root) => isWithin(found, root));
+        await sleep(inOverlay ? AFTER_OVERLAY_PRESS_MS : AFTER_PRESS_MS);
+        await host.settle?.();
+        return result;
     }
 
     return {
@@ -305,18 +509,18 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
             handler: async (text: string) => {
                 const wanted = text.toLowerCase();
                 const entries = await takeSnapshot();
-                return entries.filter(({ view }) => textOf(view).toLowerCase().includes(wanted) || (view.id ?? '').toLowerCase().includes(wanted)).map(({ line }) => line.trim());
+                return entries.filter(({ view }) => labelOf(view).toLowerCase().includes(wanted) || (view.id ?? '').toLowerCase().includes(wanted)).map(({ line }) => line.trim());
             }
         },
         'screen.press': {
             description: 'Taps a view given by @ref, id or text (exact, then part of it); goes up to the nearest parent that listens to taps.',
-            handler: (target: string) => dispatch(target, 'tap')
+            handler: (target: string) => dispatch(target, 'tap', TAP_HOLD_MS)
         },
         'screen.longPress': {
             description: 'Long press on a view given by @ref, id or text.',
             handler: async (target: string) => {
                 const { longPressType } = await getHost();
-                return dispatch(target, 'longPress', (view) => ({ view, type: longPressType, state: LONG_PRESS_BEGAN }));
+                return dispatch(target, 'longPress', LONG_PRESS_HOLD_MS, (view) => ({ view, type: longPressType, state: LONG_PRESS_BEGAN }));
             }
         },
         'screen.setValue': {
@@ -331,6 +535,10 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
                 const now = property === 'checked' ? toBoolean(value) : property === 'text' ? String(value) : toNumber(value);
                 view[property] = now;
                 journal?.record(`screen.setValue ${target}`, () => {
+                    // the page may be gone, and the cell of a list reused for another row: do not set a view that is not ours anymore
+                    if (view.isLoaded === false) {
+                        throw new Error('the view is gone, set the setting back with settings.set');
+                    }
                     view[property] = was;
                 });
                 return { target, was, now };

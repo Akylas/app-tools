@@ -234,8 +234,13 @@ describe('screen.press on a gesture observer', () => {
 
 describe('screen.longPress', () => {
     it('notifies a longPress with the gesture type', async () => {
-        await call('screen.longPress', 'off');
-        expect(notifiedOf('off')).toEqual([{ eventName: 'longPress', object: byId('off'), view: byId('off'), type: 64, state: 1 }]);
+        setup({ type: 'Page', children: [{ type: 'Button', id: 'on', text: 'On', listeners: ['tap', 'longPress'] }] });
+        await call('screen.longPress', 'on');
+        expect(notifiedOf('on')).toEqual([{ eventName: 'longPress', object: byId('on'), view: byId('on'), type: 64, state: 1 }]);
+    });
+
+    it('refuses a disabled view like a finger would', async () => {
+        await expect(call('screen.longPress', 'off')).rejects.toThrow("'off' is disabled");
     });
 });
 
