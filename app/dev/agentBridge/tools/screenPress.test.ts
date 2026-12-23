@@ -213,6 +213,20 @@ describe('screen.press like a finger', () => {
         expect(order).toEqual(['settle', 'touch', 'settle']);
     });
 
+    it('waits for the overlay a press was made in to close, not for a fixed time, and not for a page view', async () => {
+        const overlayClosed = vi.fn(async () => {});
+        const dialog: Spec = { type: 'GridLayout', id: 'dialog', rect: [50, 50, 300, 300], children: [{ type: 'Button', id: 'ok', text: 'Ok', rect: [60, 60, 100, 40], listeners: ['tap'] }] };
+        const views = [makeView(page), makeView(dialog)];
+        const tools = screenTools({ host: { roots: () => [views[0]], longPressType: 64 }, extraRoots: () => [views[1]], overlayClosed });
+        const entry = tools['screen.press'];
+        await (typeof entry === 'function' ? entry : entry.handler)('ok');
+        expect(overlayClosed).toHaveBeenCalledWith(views[1], expect.any(Number));
+        const pageTools = screenTools({ host: { roots: () => [views[0]], longPressType: 64 }, overlayClosed });
+        const pageEntry = pageTools['screen.press'];
+        await (typeof pageEntry === 'function' ? pageEntry : pageEntry.handler)('save');
+        expect(overlayClosed).toHaveBeenCalledTimes(1);
+    });
+
     it('notifies when the host has no real touch for the view', async () => {
         const { call, views } = setup([page], { touch: async () => false });
         await call('screen.press', 'save');

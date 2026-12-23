@@ -28,8 +28,9 @@ export interface ScreenHost {
     longPressType: number;
     // a real touch at the centre of the view held for holdMs, where the platform lets us: false when it does not
     touch?(view: ViewLike, holdMs: number): Promise<boolean>;
-    // resolves once the screen takes touches again: a page transition ignores them
-    settle?(): Promise<void>;
+    // resolves once the screen takes touches again: a page transition ignores them. startWindowMs: after a press, how long
+    // to wait for a transition that has not started yet
+    settle?(startWindowMs?: number): Promise<void>;
 }
 
 export interface ScreenOptions {
@@ -38,6 +39,8 @@ export interface ScreenOptions {
     extraRoots?: () => ViewLike[];
     // the icon fonts of the app (font family -> glyph -> name): the glyphs of a text show as [name]
     iconFonts?: IconFonts | (() => IconFonts);
+    // resolves when an overlay (a dialog, a popover) closes, or after timeoutMs: a press inside one usually closes it
+    overlayClosed?: (overlay: ViewLike, timeoutMs: number) => Promise<void>;
     journal?: Journal;
 }
 
@@ -68,8 +71,12 @@ const LONG_PRESS_BEGAN = 1;
 const GESTURE_TYPES: Record<string, number> = { tap: 1, longPress: 64 };
 
 const SETTLE_TIMEOUT_MS = 3000;
-const AFTER_PRESS_MS = 80;
+// how long a press may take to start a navigation before we call the screen settled
+const PRESS_START_WINDOW_MS = 60;
+// the longest we wait for the overlay a press was made in to close
 const AFTER_OVERLAY_PRESS_MS = 450;
+const SETTLE_POLL_MS = 16;
+const PAGE_READY_MS = 250;
 const TAP_HOLD_MS = 40;
 const LONG_PRESS_HOLD_MS = 700;
 
@@ -104,10 +111,21 @@ async function nativeScriptHost(): Promise<ScreenHost> {
             return [...(page ? [page] : []), ...modals];
         },
         longPressType: GestureTypes.longPress,
-        async settle() {
-            // the frame has an executing context for as long as it navigates
-            for (let waited = 0; Reflect.get(Frame.topmost() ?? {}, '_executingContext') && waited < SETTLE_TIMEOUT_MS; waited += POLL_MS) {
-                await sleep(POLL_MS);
+        async settle(startWindowMs = 0) {
+            // the frame has an executing context for as long as it navigates: give a press a moment to start one, then wait for its end
+            const navigating = () => !!Reflect.get(Frame.topmost() ?? {}, '_executingContext');
+            for (let waited = 0; !navigating() && waited < startWindowMs; waited += SETTLE_POLL_MS) {
+                await sleep(SETTLE_POLL_MS);
+            }
+            let navigated = false;
+            for (let waited = 0; navigating() && waited < SETTLE_TIMEOUT_MS; waited += SETTLE_POLL_MS) {
+                navigated = true;
+                await sleep(SETTLE_POLL_MS);
+            }
+            // a page that has just appeared takes a tap only some 200 ms after its transition ended (measured on Android,
+            // there is no event for it): the first tap on a list of the page is lost before
+            if (navigated) {
+                await sleep(PAGE_READY_MS);
             }
         },
         touch: async (view, holdMs) => (Device.os === 'Android' ? dispatchAndroidTouch(view, holdMs) : false)
@@ -493,9 +511,11 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
         const result = { [eventName]: describe(view, refOf(view)), ...(touched ? { via: 'touch' } : {}) };
         // what the press started (a dialog that closes, a page that slides) is async: give it time to begin, then wait for it to end
         // a press in a dialog or a popover usually closes it, which UIKit takes a moment to do: a pop during it hangs the frame
-        const inOverlay = !host.roots().some((root) => isWithin(found, root));
-        await sleep(inOverlay ? AFTER_OVERLAY_PRESS_MS : AFTER_PRESS_MS);
-        await host.settle?.();
+        const overlay = rootsOf(host).find((root) => isWithin(found, root) && !host.roots().includes(root));
+        if (overlay) {
+            await (options.overlayClosed ? options.overlayClosed(overlay, AFTER_OVERLAY_PRESS_MS) : sleep(AFTER_OVERLAY_PRESS_MS));
+        }
+        await host.settle?.(PRESS_START_WINDOW_MS);
         return result;
     }
 
