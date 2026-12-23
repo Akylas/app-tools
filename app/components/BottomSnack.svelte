@@ -1,5 +1,4 @@
 <script module lang="ts">
-    import { conditionalEvent } from '@shared/utils/svelte/ui';
     import { colors, windowInset } from '~/variables';
 </script>
 
@@ -26,8 +25,8 @@
     rows="46,4"
     {translateY}
     verticalAlignment="bottom"
-    {...rest}
-    use:conditionalEvent={{ condition: !!longPress, event: 'longPress', callback: longPress }}>
+    onlongPress={longPress}
+    {...rest}>
     <label color={colorOnSurface} fontSize={14} fontWeight="500" maxLines={2} padding="10 12 10 12" rowSpan={2} {text} verticalTextAlignment="center" />
     <progress backgroundColor="transparent" busy={progress === -1} indeterminate={progress === -1} row={1} value={progress} visibility={progress !== null ? 'visible' : 'collapse'} />
 </gridlayout>

@@ -1,7 +1,6 @@
 <script module lang="ts">
     import { Canvas, CanvasView, LayoutAlignment, Paint, StaticLayout } from '@nativescript-community/ui-canvas';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { conditionalEvent } from '@shared/utils/svelte/ui';
     import { actionBarButtonHeight, colors, fonts } from '~/variables';
     import { showToolTip } from '@shared/utils/ui';
 
@@ -148,7 +147,7 @@
         width={width || actualSize}
         {...rest}
         ondraw={onCanvasDraw}
-        use:conditionalEvent={{ condition: !!actualLongPress, event: 'longPress', callback: actualLongPress }} />
+        onlongPress={actualLongPress} />
 {:else}
     <mdbutton
         color={isSelected ? actualSelectedColor : actualColor}
@@ -169,6 +168,5 @@
         fontSize={scaled(fontSize ? fontSize : small ? 16 : 24, sizeScale)}
         height={scaled(height || actualSize, sizeScale)}
         width={scaled(width || actualSize, sizeScale)}
-        onlongPress={actualLongPress}
-        use:conditionalEvent={{ condition: !!actualLongPress, event: 'longPress', callback: actualLongPress }} />
+        onlongPress={actualLongPress} />
 {/if}

@@ -31,6 +31,6 @@ declare const SPONSOR_URL: string;
 declare const SUPPORTED_LOCALES: string[];
 declare const SUPPORTED_COLOR_THEMES: string[];
 /** optional: the color theme used until the user picks one */
-declare const APP_DEFAULT_COLOR_THEME: string | undefined;
+declare const APP_DEFAULT_COLOR_THEME: import('@shared/helpers/theme').ColorThemes | undefined;
 declare const FALLBACK_LOCALE: string;
-declare const DEFAULT_THEME: string;
+declare const DEFAULT_THEME: import('@shared/helpers/theme').Themes;
