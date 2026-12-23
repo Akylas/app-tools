@@ -1,7 +1,6 @@
 <script module lang="ts">
     import type { Canvas, CanvasView } from '@nativescript-community/ui-canvas';
     import type { Color } from '@nativescript/core';
-    import { conditionalEvent } from '@shared/utils/svelte/ui';
     import type { Snippet } from 'svelte';
     import { colors, fontScale as fontScaleStore, fonts } from '~/variables';
     import type { IListItem } from './ListItem';
@@ -17,7 +16,7 @@
         subtitleFontSize?: number;
         columns?: string;
         mainCol?: number;
-        onLongPress?: (item, e) => void;
+        onLongPress?: (...args) => void;
         /** Calls `onLongPress(item, event)` and ignores `item.onLongPress`, instead of `(item.onLongPress || onLongPress)(event)`. */
         longPressWithItem?: boolean;
         /** Replaces the `fontScale` store, e.g. with a capped scale. */
@@ -54,6 +53,7 @@
     // technique for only specific properties to get updated on store change
     const { colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimary } = $derived($colors);
     const fontScale = $derived(fontScaleOverride ?? $fontScaleStore);
+    const longPress = $derived(longPressWithItem ? (onLongPress ? (event) => onLongPress(item, event) : null) : item.onLongPress || onLongPress);
     const itemColor = $derived(typeof item.color === 'function' ? item.color(item) : item.color);
 </script>
 
@@ -61,11 +61,7 @@
     {columns}
     padding="0 16 0 16"
     rippleColor={colorPrimary}
-    use:conditionalEvent={{
-        condition: longPressWithItem ? !!onLongPress : !!(item.onLongPress || onLongPress),
-        event: 'longPress',
-        callback: longPressWithItem ? (event) => onLongPress(item, event) : item.onLongPress || onLongPress
-    }}
+    onlongPress={longPress}
     {...rest}>
     <canvaslabel col={mainCol} color={itemColor || color || colorOnSurface} ondraw={onDraw}>
         <cgroup paddingBottom={item.subtitle ? 10 : 0} verticalAlignment="middle">
