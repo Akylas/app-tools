@@ -80,4 +80,18 @@ describe('settings tools', () => {
         expect(store.hasKey('brand_new')).toBe(false);
         expect(store.getNumber('font_scale')).toBe(1.2);
     });
+
+    it('sets a key that did not exist back to restoreTo instead of removing it, so the app hears of it', async () => {
+        const result = await call('settings.set', 'theme', 'auto', { restoreTo: 'auto' });
+        expect(result).toEqual({ key: 'theme', was: null, now: 'auto' });
+        store.setString('theme', 'dark');
+        await journal.restore();
+        expect(store.getString('theme')).toBe('auto');
+    });
+
+    it('ignores restoreTo for a key that existed: it goes back to what it was', async () => {
+        await call('settings.set', 'design_style', 'classic', { restoreTo: 'auto' });
+        await journal.restore();
+        expect(store.getString('design_style')).toBe('modern');
+    });
 });

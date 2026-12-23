@@ -105,12 +105,13 @@ export function settingsTools({ store, journal }: SettingsOptions = {}): Record<
             handler: async (key: string, type?: SettingType) => read(await getStore(), key, type) ?? null
         },
         'settings.set': {
-            description: 'Sets a setting, typed as the JSON value. The app is not told: an app that listens to the store changes needs its own tool. Undone by bridge.restore.',
-            handler: async (key: string, value: SettingValue) => {
+            description:
+                'Sets a setting, typed as the JSON value; the app hears of it like of any change of its store. (key, value, { restoreTo? }): bridge.restore sets it back, or removes a key that did not exist, which an app does not always hear of: restoreTo is what to set it to instead.',
+            handler: async (key: string, value: SettingValue, options: { restoreTo?: SettingValue } = {}) => {
                 const settings = await getStore();
                 const was = read(settings, key);
                 write(settings, key, value);
-                journal?.record(`settings.set ${key}`, undoOf(settings, key, was));
+                journal?.record(`settings.set ${key}`, undoOf(settings, key, was ?? options.restoreTo));
                 return { key, was: was ?? null, now: value };
             }
         },
