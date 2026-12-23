@@ -15,6 +15,8 @@ declare const __INAPP_PURCHASE_ID_PREFIX__: string;
 
 declare const TNS_ENV: string;
 declare const DEV_LOG: boolean;
+/** development builds only: the in-app agent bridge (agents/agent-bridge.md). false in a release build, which then has no bridge code */
+declare const __AGENT_BRIDGE__: boolean;
 declare const NO_CONSOLE: boolean;
 declare const PRODUCTION: boolean;
 declare const SENTRY_ENABLED: boolean;
