@@ -65,7 +65,10 @@ export default async ({ step, call, expect }) => {
     const themeTitle = await call('i18n.lc', 'theme.title');
     const darkTitle = await call('i18n.lc', 'theme.dark');
     await open('open the appearance', 'mdi-cards-outline', themeTitle);
-    await open('open the theme select', themeTitle, darkTitle);
+    // the modern style lists the themes as chips on the page, the classic one has a row that opens a select
+    if (!String(await call('screen.snapshot')).includes(`"${darkTitle}"`)) {
+        await open('open the theme select', themeTitle, darkTitle);
+    }
     await step('pick the dark theme', 'screen.press', darkTitle);
     await eventually('the app is dark', 'app.state', [], DARK_THEME);
     await open('back to the settings from the appearance', back, 'mdi-cards-outline');
