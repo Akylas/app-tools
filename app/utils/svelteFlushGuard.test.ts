@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { guardFlush } from './svelteFlushGuard';
 
+// the impl is picked with a webpack `require` of a .ts file, which Vitest cannot load
+vi.mock('./svelte/impl', () => ({ default: {} }));
+
 describe('guardFlush', () => {
     let uninstall: () => void;
     afterEach(() => uninstall?.());

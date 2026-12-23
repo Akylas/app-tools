@@ -33,6 +33,7 @@ Applies to EVERY task, including ad-hoc debugging.
     - Genuinely untestable (UI layout, native-only path, device behaviour)? Say so explicitly and name the manual check instead. Never skip the test silently.
 - Writing tests: import the **real** production function — never re-declare its logic (a regex, a format string) inside the test, or the test passes while the app breaks.
 - There is no NativeScript runtime mock: a module that imports the UI layer, a native plugin, or a webpack `DefinePlugin` global cannot be imported under a node test runner unless the test mocks those imports. A `.svelte` file cannot be imported: test its logic `.ts` next to it, or name the manual check.
+- Tests of the shared code sit next to it in `tools/app/**` and run from the app root: `npx vitest run --config tools/vitest.config.mts`. Native packages and the platform-only `@shared/utils/ui` resolve to an empty module of their own, so `vi.mock` each one; `./svelte/impl` also needs a mock (it `require`s a `.ts` file).
 - UI/behavioral changes: run the app on a simulator/emulator (`running-the-app.md`). When a native run really isn't possible, state that a visual check is still required.
 
 ## Code style
