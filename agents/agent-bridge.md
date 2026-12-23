@@ -33,6 +33,7 @@ can be the other end. Code: `app/dev/agentBridge/`.
 | `screen.waitFor(target, { timeoutMs?, gone? })` | until a view is there (or gone) |
 | `settings.list(query?) / get / set(key, value, { restoreTo? }) / remove` | `ApplicationSettings`; the app hears of a change as of any change of its store. Changes are undone by `bridge.restore`; a key that did not exist is removed, or set to `restoreTo` when the app does not hear of a removal |
 | `app.info`, `app.navigate` | `navigate` only with a `navigate` hook of the app |
+| `app.setAnimations(enabled)` | **opt-in fast mode.** Page transitions animate as in production until it is called with `false` (they become a 1 ms fade for every frame); `bridge.restore` turns them back on. Not called by the bridge itself. The rest of the animations (window animation scale on Android) is for `adb shell settings put global window_animation_scale 0` |
 | `bridge.restore`, `bridge.pending` | undo what the agent changed, last first, and close the dialogs, popovers, sheets and modals opened since |
 
 Your own tools are any function, JSON in and out; one with the name of a built-in replaces it. A tool that changes
@@ -41,6 +42,18 @@ state should register its undo in `bridge.journal`.
 `startAgentBridge` options for the screen: `iconFonts` (font family → glyph → name, built by the app: oss-weather defines
 it from its icon maps with `--env.agentBridge`), `dismissOverlay(view)` (closes a popover or a sheet the way the app does),
 `extraRoots()` for a view the bridge does not find by itself.
+
+## Speed
+
+The tools themselves take 1–15 ms; what a UI flow spends its time on is the app: page transitions (200–500 ms each), a
+dialog closing, a page that takes a tap only some 250 ms after it appeared (the press waits for that after a
+navigation, it was lost otherwise), and the app reacting to a setting. `bridge.restore` waits for the overlays it closes
+on their unload events, 300 ms at most in all. Flows in `e2e/flows`: `weather-tour` presses through the screens,
+`tour-state` reaches them with `app.navigate` and `settings.set`; `BRIDGE_FLOW_ANIMATIONS=off` runs either with the fast
+mode. Measured on an Android emulator and an iOS simulator (two runs each, in seconds): UI-level tour 7.5 / 12.9, with
+animations off 6.9 / 9.7; state-level tour 4.5 / 7.0, with animations off 3.5 / 4.6. The same tour with `agent-device` as
+a script: 15.5 / 14.5. State-level flows are where a large factor is realistic, a UI-level one is bounded by the app's
+animations.
 
 ## Never in production
 

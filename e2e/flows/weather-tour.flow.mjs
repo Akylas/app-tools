@@ -10,16 +10,24 @@ const OPEN_TRIES = 3;
 const SETTLE_MS = 2000;
 const POLL_MS = 50;
 
+// The mode of the run: the page transitions animate as in production, unless BRIDGE_FLOW_ANIMATIONS=off asks for the
+// fast mode (a first step turns them off, bridge.restore turns them back on)
+const FAST_MODE = process.env.BRIDGE_FLOW_ANIMATIONS === 'off';
+
 export default async ({ step, call, expect }) => {
     const { os } = await call('app.info');
     const back = os === 'Android' ? 'mdi-arrow-left' : 'mdi-chevron-left';
+    console.log(`weather-tour: animations ${FAST_MODE ? 'off (fast mode)' : 'on (as in production)'}`);
+    if (FAST_MODE) {
+        await step('turn the page animations off', 'app.setAnimations', false);
+    }
 
     // a press the app swallows (a list that reloads under the finger) is pressed again
     async function open(label, target, expected) {
         for (let attempt = 1; ; attempt++) {
             await step(attempt === 1 ? label : `${label} (again)`, 'screen.press', target);
             try {
-                await expect.text(expected, { timeoutMs: 1500 });
+                await expect.text(expected, { timeoutMs: 800 });
                 return;
             } catch (error) {
                 if (attempt === OPEN_TRIES) {
