@@ -124,6 +124,34 @@ describe('screen.snapshot', () => {
         );
     });
 
+    it('reads the text of a formatted text or of html when the view has no plain text', async () => {
+        setup({
+            type: 'Page',
+            children: [
+                { type: 'Label', extra: { formattedText: { spans: [{ text: 'Units' }, { text: null }, { text: ' (m)' }] } } },
+                { type: 'Label', extra: { html: '<b>Theme</b> &amp; <i>colors</i>' } }
+            ]
+        });
+        const lines: string[] = (await call('screen.snapshot')).split('\n');
+        expect(lines).toContain(' @2 Label "Units (m)"');
+        expect(lines).toContain(' @3 Label "Theme & colors"');
+    });
+
+    it('flags a view whose tap is a gesture observer, not an event listener', async () => {
+        setup({ type: 'Page', children: [{ type: 'CanvasView', id: 'row', extra: { getGestureObservers: (type: number) => (type === 1 ? [{ callback: () => {}, context: undefined }] : undefined) } }] });
+        expect(await call('screen.snapshot')).toContain(' @2 CanvasView #row tap');
+    });
+
+    it('lists the extra roots of the app after the page, and finds their views', async () => {
+        setup(page);
+        const extra = makeView({ type: 'GridLayout', id: 'dialog', children: [{ type: 'Label', id: 'choice', text: 'Alpha', listeners: ['tap'] }] });
+        tools = screenTools({ host: hostFor(page).host, extraRoots: () => [extra] });
+        const lines: string[] = (await call('screen.snapshot')).split('\n');
+        expect(lines[lines.length - 2]).toBe('@10 GridLayout #dialog');
+        await call('screen.press', 'Alpha');
+        expect(viewWhere([extra], (view) => view.id === 'choice').notified).toEqual([expect.objectContaining({ eventName: 'tap' })]);
+    });
+
     it('leaves out a collapsed view and what is inside it', async () => {
         const text = await call('screen.snapshot', { all: true });
         expect(text).not.toContain('Hidden one');
@@ -184,6 +212,23 @@ describe('screen.press', () => {
         const [back, front] = views.map((root) => viewWhere([root], (view) => view.id === 'ok'));
         expect(back.notified).toEqual([]);
         expect(front.notified).toHaveLength(1);
+    });
+});
+
+describe('screen.press on a gesture observer', () => {
+    it('calls the callback of the observer of the view with the event, up from a child', async () => {
+        const callback = vi.fn();
+        const context = {};
+        setup({
+            type: 'Page',
+            children: [
+                { type: 'CanvasView', id: 'row', extra: { getGestureObservers: (type: number) => (type === 1 ? [{ callback, context }] : undefined) }, children: [{ type: 'Label', id: 'title', text: 'Units' }] }
+            ]
+        });
+        await call('screen.press', 'Units');
+        expect(callback).toHaveBeenCalledTimes(1);
+        expect(callback.mock.contexts[0]).toBe(context);
+        expect(callback.mock.calls[0][0]).toMatchObject({ eventName: 'tap', type: 1, object: byId('row') });
     });
 });
 
@@ -282,6 +327,19 @@ describe('screen.waitFor', () => {
         views[0] = makeView({ type: 'Page', children: [] });
         await vi.advanceTimersByTimeAsync(100);
         expect(await waiting).toMatchObject({ found: true });
+    });
+
+    it('takes the options of agent-bridge: { gone, timeoutMs }', async () => {
+        const waiting = call('screen.waitFor', 'title', { gone: true, timeoutMs: 1000 });
+        await vi.advanceTimersByTimeAsync(100);
+        views[0] = makeView({ type: 'Page', children: [] });
+        await vi.advanceTimersByTimeAsync(100);
+        expect(await waiting).toMatchObject({ found: true });
+        setup({ type: 'Page', children: [] });
+        const failing = call('screen.waitFor', 'never', { timeoutMs: 300 });
+        const failure = expect(failing).rejects.toThrow(/timed out after 300ms/);
+        await vi.advanceTimersByTimeAsync(400);
+        await failure;
     });
 
     it('fails after the timeout', async () => {

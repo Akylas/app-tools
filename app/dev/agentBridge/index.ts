@@ -26,6 +26,7 @@ export interface AgentBridgeOptions {
     info?: AppToolsOptions['info'];
     settingsStore?: SettingsOptions['store'];
     screenHost?: ScreenOptions['host'];
+    extraRoots?: ScreenOptions['extraRoots'];
 }
 
 export interface AgentBridge {
@@ -42,7 +43,7 @@ export function startAgentBridge(options: AgentBridgeOptions): AgentBridge {
     const journal = createJournal();
     const registry = createRegistry();
     registry.addAll({
-        ...screenTools({ host: options.screenHost, journal }),
+        ...screenTools({ host: options.screenHost, extraRoots: options.extraRoots, journal }),
         ...settingsTools({ store: options.settingsStore, journal }),
         ...appTools({ info: { name: options.name, ...options.info }, navigate: options.navigate }),
         'bridge.restore': { description: 'Undoes what the agent changed, last change first.', handler: () => journal.restore() },

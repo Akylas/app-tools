@@ -13,6 +13,8 @@ export interface ViewLike {
     typeName?: string;
     eachChild(callback: (child: ViewLike) => boolean | void): void;
     hasListeners?(eventName: string): boolean;
+    // a gesture (tap, longPress) of a view that does not declare it as an event is not a listener: it is an observer
+    getGestureObservers?(type: number): { callback?: (event: object) => void; context?: unknown }[] | undefined;
     getLocationOnScreen?(): { x: number; y: number } | undefined;
     getActualSize?(): { width: number; height: number };
     notify(data: object): void;
@@ -27,6 +29,8 @@ export interface ScreenHost {
 
 export interface ScreenOptions {
     host?: ScreenHost | (() => Promise<ScreenHost>);
+    // views the page and modals do not reach, such as the content of a native alert: after them in the snapshot
+    extraRoots?: () => ViewLike[];
     journal?: Journal;
 }
 
@@ -44,10 +48,17 @@ export interface ScrollOptions {
     index?: number;
 }
 
+interface WaitOptions {
+    timeoutMs?: number;
+    gone?: boolean;
+}
+
 const MAX_TEXT = 60;
 const POLL_MS = 100;
 const DEFAULT_SCROLL_AMOUNT = 0.8;
 const LONG_PRESS_BEGAN = 1;
+// GestureTypes of @nativescript/core
+const GESTURE_TYPES: Record<string, number> = { tap: 1, longPress: 64 };
 
 async function nativeScriptHost(): Promise<ScreenHost> {
     const { Application, Frame, GestureTypes } = await import('@nativescript/core');
@@ -69,7 +80,41 @@ function isVisible(view: ViewLike) {
     return view.visibility !== 'collapse' && view.visibility !== 'hidden';
 }
 
+function stripHtml(html: string) {
+    return html
+        .replace(/<[^>]*>/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&nbsp;/g, ' ');
+}
+
+// a span without text must not read "null"
+function formattedTextOf(formattedText: any) {
+    if (!formattedText) {
+        return '';
+    }
+    if (formattedText.spans?.forEach) {
+        const parts: string[] = [];
+        formattedText.spans.forEach((span: { text?: unknown }) => typeof span?.text === 'string' && parts.push(span.text));
+        return parts.join('');
+    }
+    const text = String(formattedText);
+    return text === '[object Object]' ? '' : text;
+}
+
+// a label can hold its text as a formatted text or as html: the plain `text` is then blank
 function textOf(view: ViewLike) {
+    if (typeof view.text === 'string' && view.text.trim()) {
+        return view.text;
+    }
+    const formatted = formattedTextOf(view.formattedText);
+    if (formatted.trim()) {
+        return formatted;
+    }
+    if (typeof view.html === 'string' && view.html.trim()) {
+        return stripHtml(view.html);
+    }
     return typeof view.text === 'string' ? view.text : '';
 }
 
@@ -95,12 +140,20 @@ function isScrollable(view: ViewLike) {
     return ['scrollToVerticalOffset', 'scrollToHorizontalOffset', 'scrollToIndex'].some((method) => typeof view[method] === 'function');
 }
 
+function observersOf(view: ViewLike, eventName: string) {
+    return view.getGestureObservers?.(GESTURE_TYPES[eventName]) ?? [];
+}
+
+function listensTo(view: ViewLike, eventName: string) {
+    return !!view.hasListeners?.(eventName) || observersOf(view, eventName).length > 0;
+}
+
 function hasState(view: ViewLike) {
     return typeof view.checked === 'boolean' || typeof view.value === 'number' || typeof view.selectedIndex === 'number';
 }
 
 function isInteresting(view: ViewLike) {
-    return !!view.id || !!textOf(view) || hasState(view) || isScrollable(view) || !!view.hasListeners?.('tap') || !!view.hasListeners?.('longPress');
+    return !!view.id || !!textOf(view) || hasState(view) || isScrollable(view) || listensTo(view, 'tap') || listensTo(view, 'longPress');
 }
 
 function flagsOf(view: ViewLike) {
@@ -108,7 +161,7 @@ function flagsOf(view: ViewLike) {
     if (view.isEnabled === false) {
         flags.push('disabled');
     }
-    ['tap', 'longPress'].forEach((eventName) => view.hasListeners?.(eventName) && flags.push(eventName));
+    ['tap', 'longPress'].forEach((eventName) => listensTo(view, eventName) && flags.push(eventName));
     if (typeof view.checked === 'boolean') {
         flags.push(`checked=${view.checked}`);
     }
@@ -182,7 +235,7 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
             }
             view.eachChild((child) => visit(child, printed ? depth + 1 : depth, false));
         };
-        host.roots().forEach((root) => visit(root, 0, true));
+        [...host.roots(), ...(options.extraRoots?.() ?? [])].forEach((root) => visit(root, 0, true));
         return entries;
     }
 
@@ -195,7 +248,7 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
                 view.eachChild((child) => visit(child));
             }
         };
-        [...host.roots()].reverse().forEach(visit);
+        [...host.roots(), ...(options.extraRoots?.() ?? [])].reverse().forEach(visit);
         return views;
     }
 
@@ -227,7 +280,7 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
 
     function listening(view: ViewLike, eventName: string) {
         for (let current: ViewLike | null | undefined = view; current; current = current.parent) {
-            if (current.hasListeners?.(eventName)) {
+            if (listensTo(current, eventName)) {
                 return current;
             }
         }
@@ -236,7 +289,9 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
 
     async function dispatch(target: string, eventName: string, extra: (view: ViewLike) => object = () => ({})) {
         const view = listening(await find(target), eventName);
-        view.notify({ eventName, object: view, ...extra(view) });
+        const event = { eventName, object: view, ...extra(view) };
+        view.notify(event);
+        observersOf(view, eventName).forEach(({ callback, context }) => callback?.call(context, { ...event, type: GESTURE_TYPES[eventName] }));
         return { [eventName]: describe(view, refOf(view)) };
     }
 
@@ -294,8 +349,11 @@ export function screenTools(options: ScreenOptions = {}): Record<string, ToolEnt
             }
         },
         'screen.waitFor': {
-            description: 'Waits until a view (id or text) is on screen, or gone with state "absent". (target, timeoutMs = 5000, state = "present")',
-            handler: async (target: string, timeoutMs = 5000, state: 'present' | 'absent' = 'present') => {
+            description: 'Waits until a view (id or text) is on screen, or with { gone: true } until it is not. (target, { timeoutMs = 5000, gone = false }); the older (target, timeoutMs, "present" | "absent") works too.',
+            handler: async (target: string, first: WaitOptions | number = {}, legacyState?: string) => {
+                const options: WaitOptions = typeof first === 'number' ? { timeoutMs: first, gone: legacyState === 'absent' } : first;
+                const timeoutMs = options.timeoutMs ?? 5000;
+                const state = options.gone ? 'absent' : 'present';
                 const started = Date.now();
                 for (;;) {
                     const view = await tryFind(target);
