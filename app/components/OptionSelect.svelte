@@ -6,7 +6,7 @@
     import { openFilePicker } from '@nativescript-community/ui-document-picker';
     import { closeBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte5';
     import { TextField } from '@nativescript-community/ui-textfield';
-    import { type Color, type EventData, File, ObservableArray, Utils, type View } from '@nativescript/core';
+    import { type Color, type EventData, File, ObservableArray, Utils, View } from '@nativescript/core';
     import { debounce } from '@nativescript/core/utils';
     import IconButton from '@shared/components/IconButton.svelte';
     import ListItem from '@shared/components/ListItem.svelte';
@@ -99,8 +99,14 @@
         lefticon?: Snippet<[{ item: OptionType }]>;
         /** Replaces the image of an `image` row. */
         image?: Snippet<[{ item: OptionType }]>;
-        /** More templates of the list, as `template_<key>` snippets. */
+        /** More templates of the list, as `template_<key>` snippets. They can call `onTap`, `onCheckedChanged` and `close` of the instance (`bind:this`). */
         templates?: Record<string, Snippet<[{ item: OptionType; index: number }]>>;
+        /** Picks the template of an item: gets the one the list would use and returns the one to use. */
+        itemTemplateSelector?: (item: OptionType, defaultTemplate: string) => string;
+        /** Attributes of the root view, around the title, the filter and the list. */
+        rootProps?: Partial<svelteNative.JSX.GestureRootViewAttributes> & { [k: string]: any };
+        /** Attributes of the default filter field holder, applied last. */
+        filterProps?: Partial<svelteNative.JSX.GridLayoutAttributes> & { [k: string]: any };
         [key: string]: any;
     }
     // `toggles` is a state: a tap flips `selected` on the caller's own objects through it
@@ -116,6 +122,7 @@
         containerColumns = '*',
         estimatedItemSize = true,
         filter: filterSnippet,
+        filterProps = {},
         fontSize = 16,
         fontWeight = 'bold',
         footerHeight = 44,
@@ -126,6 +133,7 @@
         iconFontSize = 24,
         image,
         isScrollEnabled = true,
+        itemTemplateSelector: itemTemplateSelectorProp = null,
         lefticon,
         onCheckBox = null,
         onClose = null,
@@ -135,6 +143,7 @@
         onToggle = null,
         options,
         rowHeight = null,
+        rootProps = {},
         rowLongPressWithItem = false,
         selectedIndex = -1,
         separatorHeight = 12,
@@ -188,7 +197,7 @@
         return rowLongPressWithItem ? onLongPress : (event) => onLongPress(item, event);
     }
 
-    function close(value?: OptionType) {
+    export function close(value?: OptionType) {
         (onClose || closeBottomSheet)(value);
     }
 
@@ -202,7 +211,7 @@
     async function onRightTap(item: OptionType, event) {
         onRightIconTap?.(item, event);
     }
-    async function onTap(item: OptionType, event) {
+    export async function onTap(item: OptionType, event) {
         if (item.isPick) {
             try {
                 const result = await openFilePicker({
@@ -222,7 +231,7 @@
             }
         } else if (item.type === 'checkbox' || item.type === 'switch') {
             // we dont want duplicate events so let s timeout and see if we clicking diretly on the checkbox
-            const checkboxView: CheckBox = event.object.parent.getViewById('checkbox');
+            const checkboxView = findCheckbox(event.object);
             clearCheckboxTimer();
             checkboxTapTimer = setTimeout(() => {
                 checkboxView.checked = !checkboxView.checked;
@@ -231,12 +240,20 @@
             close(item);
         }
     }
+    // the tapped view holds the checkbox (an app row), or its parent does (a row wrapped in a holder)
+    function findCheckbox(target: unknown): CheckBox | null {
+        if (!(target instanceof View)) {
+            return null;
+        }
+        const parent = target.parent instanceof View ? target.parent : null;
+        return target.getViewById<CheckBox>('checkbox') || parent?.getViewById<CheckBox>('checkbox') || null;
+    }
     function getCheckbox(index: number) {
         const view = collectionView?.nativeView?.getViewForItemAtIndex(index);
         return view?.getViewById<CheckBox>('checkbox');
     }
     let ignoreNextOnCheckBoxChange = false;
-    function onCheckedChanged(item, event) {
+    export function onCheckedChanged(item, event) {
         // DEV_LOG && console.log('onCheckedChanged', event.value, ignoreNextOnCheckBoxChange);
         clearCheckboxTimer();
         if (ignoreNextOnCheckBoxChange) {
@@ -262,7 +279,7 @@
             } else {
                 // we dont allow to have none selected
                 ignoreNextOnCheckBoxChange = false;
-                const checkboxView: CheckBox = event.object.parent.getViewById('checkbox');
+                const checkboxView = findCheckbox(event.object);
                 checkboxView.checked = true;
                 return;
             }
@@ -288,7 +305,7 @@
             } else {
                 // we dont allow to have none selected
                 ignoreNextOnCheckBoxChange = false;
-                const checkboxView: CheckBox = event.object.parent.getViewById('checkbox');
+                const checkboxView = findCheckbox(event.object);
                 checkboxView.checked = true;
                 return;
             }
@@ -331,7 +348,7 @@
         }
     }
 
-    function itemTemplateSelector(item) {
+    function defaultTemplate(item: OptionType) {
         if (item.type) {
             return item.type;
         }
@@ -342,6 +359,10 @@
             return 'righticon';
         }
         return 'default';
+    }
+    function itemTemplateSelector(item: OptionType) {
+        const template = defaultTemplate(item);
+        return itemTemplateSelectorProp ? itemTemplateSelectorProp(item, template) : template;
     }
     function onDataPopulated(event) {
         if (selectedIndex !== undefined) {
@@ -355,7 +376,7 @@
     }
 </script>
 
-<gesturerootview columns={containerColumns} rows="auto">
+<gesturerootview columns={containerColumns} rows="auto" {...rootProps}>
     <gridlayout {backgroundColor} {borderRadius} columns={`${width}`} {height} rows="auto,auto,*" {...rest}>
         {#if title}
             {#if header}
@@ -368,7 +389,7 @@
             {#if filterSnippet}
                 {@render filterSnippet({ autofocus, clearFilter, filter, onLoaded: onTextFieldLoaded, onReturnPress: blurTextField, setFilter })}
             {:else}
-                <gridlayout borderColor={colorOutline} margin="10 10 0 10" row={1}>
+                <gridlayout borderColor={colorOutline} margin="10 10 0 10" row={1} {...filterProps}>
                     <textfield
                         autocapitalizationType="none"
                         backgroundColor="transparent"
