@@ -9,6 +9,7 @@ Shared by every app that uses this submodule, so a fix here fixes all of them. A
 | How to build, run and drive the app on a simulator | `agents/running-the-app.md` | always — `@import` it |
 | Stack rules tied to files (svelte, native Android API) | `agents/rules/*.md` | only when a matching file is read or edited (`paths:` front matter) |
 | Migrating an app to Svelte 5: order, decisions, traps, checklist | `agents/svelte5-migration.md` | on demand, read it when starting a migration |
+| Letting an agent drive the running app from inside it (dev builds only): enabling, tools, release guard | `agents/agent-bridge.md` | on demand, read it when testing the app with an agent |
 | Workflows (commit, open-pr, feat, fix, ...) | `.claude/skills/<name>/` | on demand, by the skill's description — see [`.claude/skills/README.md`](../.claude/skills/README.md) |
 
 ## Use it in an app
