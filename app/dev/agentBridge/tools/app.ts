@@ -1,3 +1,5 @@
+import { type AnimationsController, navigationAnimations } from '../animations';
+import type { Journal } from '../journal';
 import type { ToolEntry } from '../registry';
 
 export interface AppToolsOptions {
@@ -7,6 +9,8 @@ export interface AppToolsOptions {
     navigate?: (route: string, params?: unknown) => unknown;
     // what the device is, by default from @nativescript/core
     device?: () => Promise<Record<string, unknown>>;
+    journal?: Journal;
+    animations?: AnimationsController;
 }
 
 async function nativeScriptDevice() {
@@ -15,11 +19,21 @@ async function nativeScriptDevice() {
     return { os: Device.os, osVersion: Device.osVersion, model: Device.model, screen: { width: widthDIPs, height: heightDIPs, scale } };
 }
 
-export function appTools({ info = {}, navigate, device = nativeScriptDevice }: AppToolsOptions = {}): Record<string, ToolEntry> {
+export function appTools({ info = {}, navigate, device = nativeScriptDevice, journal, animations = navigationAnimations }: AppToolsOptions = {}): Record<string, ToolEntry> {
     const tools: Record<string, ToolEntry> = {
         'app.info': {
             description: 'About the app and the device it runs on.',
             handler: async () => ({ ...info, ...(await device()) })
+        },
+        'app.setAnimations': {
+            description: 'Optional fast mode: turns the animation of the page transitions on or off for every frame: (enabled). They are on, as in production, until this is called with false; bridge.restore turns them back on.',
+            handler: async (enabled: boolean) => {
+                const was = await animations.set(!!enabled);
+                if (was !== undefined) {
+                    journal?.record('app.setAnimations', () => animations.set(was));
+                }
+                return { was: was ?? null, now: !!enabled };
+            }
         }
     };
     if (navigate) {

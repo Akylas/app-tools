@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createJournal } from '../journal';
 import { appTools } from './app';
 
 async function call(tools: ReturnType<typeof appTools>, name: string, ...args: unknown[]) {
@@ -17,6 +18,23 @@ describe('app tools', () => {
         const tools = appTools({ navigate });
         expect(await call(tools, 'app.navigate', 'settings', { page: 2 })).toEqual({ navigated: 'settings' });
         expect(navigate).toHaveBeenCalledWith('settings', { page: 2 });
+    });
+
+    it('turns the animations on or off and puts them back on restore', async () => {
+        let current = true;
+        const animations = {
+            set: async (enabled: boolean) => {
+                const previous = current;
+                current = enabled;
+                return previous;
+            }
+        };
+        const journal = createJournal();
+        const tools = appTools({ animations, journal });
+        expect(await call(tools, 'app.setAnimations', false)).toEqual({ was: true, now: false });
+        expect(current).toBe(false);
+        await journal.restore();
+        expect(current).toBe(true);
     });
 
     it('has no navigate tool when the app gave no hook', () => {
