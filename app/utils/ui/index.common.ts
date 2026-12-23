@@ -5,7 +5,7 @@ import { AlertDialog, MDCAlertControlerOptions, alert } from '@nativescript-comm
 import { SnackBar, SnackBarOptions } from '@nativescript-community/ui-snackbar';
 import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
 import { showPopover } from '@nativescript-community/ui-popover/svelte5';
-import { type GridLayout, Utils, type View, type ViewBase } from '@nativescript/core';
+import { type Color, type GridLayout, Utils, type View, type ViewBase } from '@nativescript/core';
 import { AlertOptions } from '@nativescript/core/ui/dialogs/dialogs-common';
 import { debounce } from '@nativescript/core/utils';
 import impl from '../svelte/impl';
@@ -31,7 +31,10 @@ export function resolveComponentElement<T>(viewSpec: Component<any> | typeof Sve
     return svelteResolveComponentElement(viewSpec, props);
 }
 
-export function createView<T extends View>(claz: new () => T, props: Partial<Pick<T, keyof T>> = {}, events?) {
+/** The properties of a view: a `Color` one also takes the string it is parsed from. */
+type ViewProps<T> = { [Key in keyof T]?: T[Key] extends Color ? T[Key] | string : T[Key] };
+
+export function createView<T extends View>(claz: new () => T, props: ViewProps<T> = {}, events?) {
     const view: T = new claz();
     Object.assign(view, props);
     if (events) {

@@ -1,7 +1,7 @@
 import { l } from '@nativescript-community/l';
 import { prompt } from '@nativescript-community/ui-dialogs';
 import { Label } from '@nativescript-community/ui-label';
-import { ApplicationSettings, Color, Utils } from '@nativescript/core';
+import { ApplicationSettings, Utils } from '@nativescript/core';
 import { ALERT_OPTION_MAX_HEIGHT } from '@shared/constants';
 import { createView, showAlertOptionSelect, showSettings, showSliderPopover } from '@shared/utils/ui';
 import { get } from 'svelte/store';
@@ -106,7 +106,7 @@ export async function handlePromptSetting(item: SettingItem, _event, context: Se
             textWrap: true,
             lineBreak: 'end',
             maxLines: 3,
-            color: new Color(colorOnSurfaceVariant),
+            color: colorOnSurfaceVariant,
             text: item.useHTML ? item.description : item.full_description || item.description
         }),
         okButtonText: l('save'),
@@ -120,7 +120,7 @@ export async function handlePromptSetting(item: SettingItem, _event, context: Se
                   {
                       padding: '10 20 0 20',
                       textWrap: true,
-                      color: new Color(colorOnSurfaceVariant),
+                      color: colorOnSurfaceVariant,
                       html: item.full_description || item.description
                   },
                   item.onLinkTap

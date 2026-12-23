@@ -2,7 +2,7 @@
     import { Frame } from '@nativescript/core';
     import type { LineBreak } from '@nativescript-community/ui-label';
     import { showError } from '@shared/utils/showError';
-    import { closeModal, conditionalEvent, fade, goBack } from '@shared/utils/svelte/ui';
+    import { closeModal, fade, goBack } from '@shared/utils/svelte/ui';
     import type { Snippet } from 'svelte';
     import { onMount } from 'svelte';
     import { windowInset } from '~/variables';
@@ -92,8 +92,8 @@
     paddingLeft={4}
     paddingRight={4}
     rows="*"
+    ontap={blockTouches ? () => {} : undefined}
     {...rest}
-    use:conditionalEvent={{ condition: blockTouches, event: 'tap', callback: () => {} }}
     transition:fade={{ duration: 300 }}
     android:marginTop={useInsetMargin ? $windowInset.top : 0}>
     <label
@@ -107,9 +107,9 @@
         textAlignment="left"
         verticalTextAlignment="center"
         visibility={!!title ? 'visible' : 'hidden'}
+        ontap={onTitleTap}
         {...titleProps}
-        defaultVisualState={labelsDefaultVisualState}
-        use:conditionalEvent={{ condition: !!onTitleTap, event: 'tap', callback: onTitleTap }} />
+        defaultVisualState={labelsDefaultVisualState} />
     <stacklayout col={0} orientation="horizontal">
         {@render left?.()}
         <mdbutton
