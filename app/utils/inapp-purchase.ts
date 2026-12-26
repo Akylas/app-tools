@@ -1,5 +1,5 @@
 import { BuyItemOptions, Item as InAppItem, InAppPurchase, PaymentEvent } from '@akylas/nativescript-inapp-purchase/index';
-import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte5';
 import { showError } from './showError';
 import { lc } from '@nativescript-community/l';
 
@@ -9,7 +9,7 @@ export function init() {
     if (!inappPurchase) {
         inappPurchase = new InAppPurchase();
         const itemPrefix = __INAPP_PURCHASE_ID_PREFIX__ + __APP_ID__ + '.';
-        inappPurchase.on(PaymentEvent.EventName, (event: PaymentEvent.IEvent) => {
+        inappPurchase.on(PaymentEvent.EventName, (event: PaymentEvent.ConnectingStore | PaymentEvent.RetrievingItems | PaymentEvent.ProcessingOrder | PaymentEvent.FinalizingOrder) => {
             switch (event.context) {
                 case PaymentEvent.Context.CONNECTING_STORE:
                     if (event.result === PaymentEvent.Result.SUCCESS) {
@@ -26,10 +26,10 @@ export function init() {
                 case PaymentEvent.Context.RETRIEVING_ITEMS:
                     if (event.result === PaymentEvent.Result.SUCCESS) {
                         // if you passed multiple items you will need to handle accordingly for your app
-                        inappItems = (event as PaymentEvent.RetrievingItems.ISuccess).payload;
+                        inappItems = event.payload;
                     } else if (event.result === PaymentEvent.Result.FAILURE) {
-                        DEV_LOG && console.log('in_app_failure', (event as PaymentEvent.RetrievingItems.IFailure).payload.description);
-                        // showError(new Error(lc('in_app_failure', (event as PaymentEvent.RetrievingItems.IFailure).payload.description)));
+                        DEV_LOG && console.log('in_app_failure', event.payload.description);
+                        // showError(new Error(lc('in_app_failure', event.payload.description)));
                     }
                     break;
                 case PaymentEvent.Context.PROCESSING_ORDER:
@@ -38,7 +38,7 @@ export function init() {
                         // showError(new Error(lc('in_app_failure', (event as PaymentEvent.ProcessingOrder.IFailure).payload.description)));
                         // handle the failure of the purchase
                     } else if (event.result === PaymentEvent.Result.SUCCESS) {
-                        const payload = (event as PaymentEvent.ProcessingOrder.ISuccess).payload;
+                        const payload = event.payload;
                         // handle the successful purchase
                         inappPurchase.finalizeOrder(payload);
                     }
@@ -47,10 +47,8 @@ export function init() {
                     if (event.result === PaymentEvent.Result.SUCCESS) {
                         showThankYou().catch(showError);
                     } else if (event.result === PaymentEvent.Result.FAILURE) {
-                        showError(new Error(lc('in_app_failure', (event as PaymentEvent.FinalizingOrder.IFailure).payload.description)));
+                        showError(new Error(lc('in_app_failure', event.payload.description)));
                     }
-                    break;
-                case PaymentEvent.Context.RESTORING_ORDERS:
                     break;
                 default:
                     break;
@@ -75,14 +73,14 @@ async function showThankYou() {
 export async function presentInAppSponsorBottomsheet() {
     const OptionSelect = (await import('@shared/components/OptionSelect.svelte')).default;
     const options = inappItems
-        .sort((a, b) => a.priceAmount - b.priceAmount)
-        .map((i) => {
-            const id = i.itemId.split('.').pop();
+        .sort((first, second) => first.priceAmount - second.priceAmount)
+        .map((item) => {
+            const id = item.itemId.split('.').pop();
             return {
-                data: i,
+                data: item,
                 title: lc(`inapp.${id}`),
                 subtitle: lc(`inapp.${id}_desc`),
-                rightValue: i.priceFormatted
+                rightValue: item.priceFormatted
             };
         });
     const rowHeight = 80;

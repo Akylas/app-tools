@@ -1,4 +1,5 @@
-<script context="module" lang="ts">
+<script module lang="ts">
+    import type { Snippet } from 'svelte';
     import { colors } from '~/variables';
 
     // iOS: the native popover draws the background, radius and shadow, so none of them may be drawn again
@@ -9,18 +10,27 @@
 </script>
 
 <script lang="ts">
-    let colorSurfaceContainer = $colors.colorSurfaceContainer;
+    interface Props {
+        flat?: boolean;
+        backgroundColor?: string;
+        /** With `flat`, receives the props of the container to apply to its own root. */
+        children?: Snippet<[{ props: Record<string, any> }]>;
+        [key: string]: any;
+    }
+    const { backgroundColor: backgroundColorProp = null, children, flat = false, ...rest }: Props = $props();
+
     // technique for only specific properties to get updated on store change
-    $: ({ colorSurfaceContainer } = $colors);
-    export let flat = false;
-    export let backgroundColor = colorSurfaceContainer;
-    $: containerProps = __IOS__ ? { padding: '0 10 0 10', ...withoutNativeChrome($$restProps) } : { backgroundColor, borderRadius: 10, elevation: 4, margin: 4, padding: '0 10 0 10', ...$$restProps };
+    const { colorSurfaceContainer } = $derived($colors);
+    const backgroundColor = $derived(backgroundColorProp ?? colorSurfaceContainer);
+    const containerProps = $derived(
+        __IOS__ ? { padding: '0 10 0 10', ...withoutNativeChrome(rest) } : { backgroundColor, borderRadius: 10, elevation: 4, margin: 4, padding: '0 10 0 10', ...rest }
+    );
 </script>
 
 <gesturerootview columns="auto" rows="auto">
     {#if flat}
-        <slot props={containerProps} />
+        {@render children?.({ props: containerProps })}
     {:else}
-        <gridlayout {...containerProps}><slot /></gridlayout>
+        <gridlayout {...containerProps}>{@render children?.({ props: containerProps })}</gridlayout>
     {/if}
 </gesturerootview>

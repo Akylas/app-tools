@@ -1,4 +1,4 @@
-import { Application, CSSUtils } from '@nativescript/core';
+import { Application, CSSUtils, View, type ViewBase } from '@nativescript/core';
 
 export function groupBy<T>(items: readonly T[], keyGetter: (item: T) => string) {
     const result = {};
@@ -25,15 +25,15 @@ export function groupByArray<T>(items: T[], keyGetter: (item: T) => string[]) {
 }
 
 export function setCustomCssRootClass(className, oldClassName?) {
-    let rootView = Application.getRootView();
+    let rootView: ViewBase = Application.getRootView();
     // the theme (css-theme) and system css classes live on the real root, the parent of the app root
     if (rootView?.parent) {
-        rootView = rootView.parent as any;
+        rootView = rootView.parent;
     }
     if (!rootView) {
         return;
     }
-    const rootModalViews = rootView._getRootModalViews();
+    const rootModalViews = rootView instanceof View ? rootView._getRootModalViews() : undefined;
 
     function addCssClass(rootView, cssClass) {
         cssClass = `${CSSUtils.CLASS_PREFIX}${cssClass}`;
@@ -58,13 +58,13 @@ export function setCustomCssRootClass(className, oldClassName?) {
 }
 
 export function updateRootCss() {
-    let rootView = Application.getRootView();
+    let rootView: ViewBase = Application.getRootView();
     if (rootView?.parent) {
-        rootView = rootView.parent as any;
+        rootView = rootView.parent;
     }
     if (rootView) {
         rootView._onCssStateChange();
-        const rootModalViews = rootView._getRootModalViews();
+        const rootModalViews = rootView instanceof View ? rootView._getRootModalViews() : undefined;
         if (rootModalViews) {
             rootModalViews.forEach((rootModalView) => rootModalView._onCssStateChange());
         }

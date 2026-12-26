@@ -31,12 +31,12 @@ What's lifted, vs interactive build:
 
 - **No questions** — skip `grill-me` and every "ask the user" step.
 - **No approval gates** — branch, commits, and PR happen without confirmation.
-- **No native run** — running the app on device/emulator is heavy and unreliable unattended; for UI changes, add "visual check required" to the PR's manual-test scenarios instead.
+- **No native run** — skip it unattended; for UI changes, add "visual check required" to the PR's manual-test scenarios instead. (Interactive runs: `agents/running-the-app.md` in the app-tools submodule.)
 
 Verification & failure (the unattended safety core):
 
 - **Green gate** — before opening the PR, every check the repo actually has is clean. Derive them (`node -p "Object.keys(require('./package.json').scripts||{}).join(' ')"`) rather than assuming: typecheck, lint, and tests **only if a runner exists**. Where there is no test runner, the typechecker is the only real gate — treat a new error as blocking.
-- **Mutation-smoke every test you write** (when the repo has a runner) — break the code under test; the test must go red, then **revert the mutation** (committing mutated code unattended ships a broken build). A green test that asserts nothing fakes the safety net; judge by mutations caught, never coverage %. With no runner, this gate does not exist — say so rather than implying coverage you do not have.
+- **Red before green** (when the repo has a runner) — every test is written before the code it covers and observed failing first (Phase 6). For a test added on **pre-existing** code there is nothing to be red against, so mutation-smoke it instead: break the code under test; the test must go red, then **revert the mutation** (committing mutated code unattended ships a broken build). A green test that asserts nothing fakes the safety net; judge by mutations caught, never coverage %. With no runner, this gate does not exist — say so rather than implying coverage you do not have.
 - **Adversarial review** — run the review subagent (Phase 8), fix criticals yourself, note the rest in the PR.
 - **Self-repair while it converges** — review rejects or the green gate won't pass → fix and retry. Keep going as long as **each round clears a distinct new failure** (real progress) — no fixed retry cap. Stop the moment a round **repeats a failure or makes no progress** (spinning, not converging) → **do not open a PR**: post a comment on the GitHub issue (`gh issue comment`) with the reason (no issue → report it in the run output), then stop. **Never push red, never open a failing PR, never loop on the same failure.**
 - **Stop at the draft PR** — `open-pr` opens a draft; lead the body with a **⚠️ banner** listing each recorded assumption ("observed behavior, assumed intended — to confirm") and a **🐞 Suspected bugs** section. Never mark it ready or merge.
@@ -136,13 +136,15 @@ Wrap the long sections (Impacted files, Steps, Test strategy) in `<details><summ
 
 Define the verification strategy before implementing. **If the repo has a test runner**, propose tests where a unit is testable in isolation (services/utils are the natural fit; UI is verified by running) and present a test-plan table (scenario + file). **If it has none**, say so plainly and present a manual-scenario table instead — do not invent a test command. Either way the user confirms. _Auto: define the plan and proceed without confirmation._
 
+**Testability is part of the design, not an afterthought.** When new behaviour would only live inside a view file or a module that imports the NativeScript runtime, plan the pure part as a sibling module a test can reach, and say so in the plan. Say explicitly when a chunk is genuinely untestable and will be covered by a manual check.
+
 ## Phase 6: Implement & verify — _build only_
 
 **Precondition**: a plan exists (auto needs only this); interactive additionally requires it grilled and user-approved — the long grill-me interview is the most common place this gets dropped, so if you can't point to an approved plan, finish Phase 3 first.
 
 Core loop (repeat for each commit from the Phase 3 plan):
 
-1. Write implementation code for ONE logical chunk. (No test runner exists here — where the logic is pure, put it in a plain `.ts` module free of NativeScript UI imports so it is at least isolated and reviewable.)
+1. For ONE logical chunk, **if the repo has a test runner**: write the test **first**, run it and watch it **fail for the expected reason** (an assertion, not an import error — that means the test is broken, not the code), then write the implementation until it goes green; test and code land in the same commit. A test that was red before the code existed has already proven it asserts something, so this replaces the mutation-smoke step for new code. **If there is none**, write the implementation and, where the logic is pure, keep it in a plain `.ts` module free of NativeScript UI imports so it is at least isolated and reviewable. Either way, a chunk that is genuinely untestable (UI layout, native-only path) is named as such in the step summary with its manual check — never skipped silently.
 2. Run the repo's typecheck — must stay clean. New errors → fix before continuing. Run lint on changed files too (prefer `./node_modules/.bin/<tool>` over `npx`, which can rewrite a Yarn 4 lockfile as a side effect).
 3. **STOP before committing — even for a one-file change.** Mandatory, not optional, never skip. List changed files, summarize, say: "Step N done. Please review in your editor and confirm when ready to commit." Do NOT commit without explicit approval. _Auto: skip steps 3-4 — once typecheck and lint are clean, commit directly and continue._
 4. Once the user confirms → commit via the `commit` skill.

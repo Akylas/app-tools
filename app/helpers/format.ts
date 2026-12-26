@@ -7,7 +7,7 @@ export function formatCurrency(value, locale) {
         formatter.numberStyle = NSNumberFormatterStyle.CurrencyStyle;
         return formatter.stringFromNumber(value);
     } else {
-        const nLocal = java.util.Locale.forLanguageTag(locale) || (getCurrentLocale() as java.util.Locale);
+        const nLocal = java.util.Locale.forLanguageTag(locale) || (getCurrentLocale());
         const defaultCurrencyFormatter = java.text.NumberFormat.getCurrencyInstance(nLocal);
         return defaultCurrencyFormatter.format(value);
     }

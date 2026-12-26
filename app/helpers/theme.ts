@@ -2,7 +2,7 @@ import { AppUtilsAndroid, restartApp } from '@akylas/nativescript-app-utils';
 import Theme from '@nativescript-community/css-theme';
 import { lc } from '@nativescript-community/l';
 import { confirm } from '@nativescript-community/ui-dialogs';
-import { closePopover } from '@nativescript-community/ui-popover/svelte';
+import { closePopover } from '@nativescript-community/ui-popover/svelte5';
 import { Application, ApplicationEventData, ApplicationSettings, SystemAppearanceChangedEventData, Utils } from '@nativescript/core';
 import { getBoolean, getString, setString } from '@nativescript/core/application-settings';
 import { SDK_VERSION } from '@nativescript/core/utils';
@@ -18,6 +18,23 @@ import { get, writable } from 'svelte/store';
 export type Themes = 'auto' | 'light' | 'dark' | 'black';
 export type ColorThemes = 'default' | 'eink' | 'dynamic';
 
+const THEMES = new Set<string>(['auto', 'light', 'dark', 'black']);
+const COLOR_THEMES = new Set<string>(['default', 'eink', 'dynamic']);
+
+function isTheme(value: string): value is Themes {
+    return THEMES.has(value);
+}
+function isColorTheme(value: string): value is ColorThemes {
+    return COLOR_THEMES.has(value);
+}
+// a stored value can be empty or unknown (cleared key, another app version): fall back to the default
+function toTheme(value: string): Themes {
+    return isTheme(value) ? value : DEFAULT_THEME;
+}
+function toColorTheme(value: string): ColorThemes {
+    return isColorTheme(value) ? value : DEFAULT_COLOR_THEME;
+}
+
 export const onThemeChanged = createGlobalEventListener('theme');
 export let theme: Themes;
 export let colorTheme: ColorThemes;
@@ -27,7 +44,7 @@ export const currentColorTheme = writable(DEFAULT_COLOR_THEME);
 
 let started = false;
 let autoDarkToBlack = getBoolean('auto_black', false);
-colorTheme = getString(SETTINGS_COLOR_THEME, DEFAULT_COLOR_THEME) as ColorThemes;
+colorTheme = toColorTheme(getString(SETTINGS_COLOR_THEME, DEFAULT_COLOR_THEME));
 const ThemeBlack = 'ns-black';
 export let useDynamicColors = colorTheme === 'dynamic';
 export let isEInk = colorTheme === 'eink';
@@ -41,7 +58,7 @@ Application.on(Application.systemAppearanceChangedEvent, (event: SystemAppearanc
         DEV_LOG && console.log('systemAppearanceChangedEvent', theme, event.newValue, autoDarkToBlack);
         if (theme === 'auto') {
             event.cancel = true;
-            let realTheme = event.newValue as Themes;
+            let realTheme: Themes = event.newValue;
             if (autoDarkToBlack && realTheme === 'dark') {
                 realTheme = 'black';
             }
@@ -101,12 +118,12 @@ export async function selectTheme() {
                 height: Math.min(actions.length * 56, ALERT_OPTION_MAX_HEIGHT),
                 rowHeight: 56,
                 options: actions
-                    .map((k) => ({ name: getThemeDisplayName(k), data: k }))
-                    .map((d) => ({
-                        ...d,
+                    .map((action) => ({ name: getThemeDisplayName(action), data: action }))
+                    .map((option) => ({
+                        ...option,
                         boxType: 'circle',
                         type: 'checkbox',
-                        value: theme === d.data
+                        value: theme === option.data
                     }))
             },
             {
@@ -132,12 +149,12 @@ export async function selectColorTheme() {
                 height: Math.min(actions.length * 56, ALERT_OPTION_MAX_HEIGHT),
                 rowHeight: 56,
                 options: actions
-                    .map((k) => ({ name: getColorThemeDisplayName(k), data: k }))
-                    .map((d) => ({
-                        ...d,
+                    .map((action) => ({ name: getColorThemeDisplayName(action), data: action }))
+                    .map((option) => ({
+                        ...option,
                         boxType: 'circle',
                         type: 'checkbox',
-                        value: colorTheme === d.data
+                        value: colorTheme === option.data
                     }))
             },
             {
@@ -214,9 +231,9 @@ function getSystemAppearance() {
 export function getRealTheme(th = theme) {
     if (th === 'auto') {
         try {
-            th = getSystemAppearance() as any;
-            if (autoDarkToBlack && th === 'dark') {
-                th = 'black';
+            const appearance = getSystemAppearance();
+            if (appearance === 'dark' || appearance === 'light') {
+                th = autoDarkToBlack && appearance === 'dark' ? 'black' : appearance;
             }
         } catch (err) {
             console.error('getRealTheme', err, err.stack);
@@ -263,10 +280,7 @@ export function start(force = false) {
     if (__IOS__ && SDK_VERSION < 13) {
         theme = 'light';
     } else {
-        theme = getString('theme', DEFAULT_THEME) as Themes;
-    }
-    if (theme.length === 0) {
-        theme = DEFAULT_THEME as Themes;
+        theme = toTheme(getString('theme', DEFAULT_THEME));
     }
     Application.on(Application.foregroundEvent, onAppForeground);
     Application.on(Application.backgroundEvent, onAppBackground);
@@ -282,7 +296,7 @@ export function start(force = false) {
     });
 
     prefs.on(`key:${SETTINGS_COLOR_THEME}`, async () => {
-        const newColorTheme = getString(SETTINGS_COLOR_THEME) as ColorThemes;
+        const newColorTheme = toColorTheme(getString(SETTINGS_COLOR_THEME, DEFAULT_COLOR_THEME));
         const oldColorTheme = colorTheme;
         colorTheme = newColorTheme;
         useDynamicColors = colorTheme === 'dynamic';
@@ -323,7 +337,7 @@ export function start(force = false) {
     });
 
     prefs.on('key:theme', () => {
-        let newTheme = getString('theme', DEFAULT_THEME) as Themes;
+        let newTheme = toTheme(getString('theme', DEFAULT_THEME));
         DEV_LOG && console.log('key:theme', theme, newTheme, autoDarkToBlack);
         if (__IOS__ && SDK_VERSION < 13) {
             newTheme = 'light';

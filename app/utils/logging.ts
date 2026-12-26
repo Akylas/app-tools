@@ -37,7 +37,7 @@ function actualLog(level: 'info' | 'log' | 'error' | 'warn' | 'debug', ...args) 
             Sentry.addBreadcrumb({
                 category: 'console',
                 message: args.map(convertArg).join(' '),
-                level: level as any
+                level: level === 'warn' ? 'warning' : level
             });
         }
     }

@@ -10,7 +10,7 @@ const KEYS = 'KEYS';
 const VALUES = 'VALUES';
 
 /** @ignore */
-const LEAF = '' as LeafType;
+const LEAF: LeafType = '';
 
 interface Iterators<T> {
     ENTRIES: Entry<T>;
@@ -38,6 +38,11 @@ class TreeIterator<T, K extends Kind<T>> implements Iterator<Result<T, K>> {
     set: IterableSet<T>;
     _type: K;
     _path: IteratorPath<T>;
+    _readers: { [P in Kind<T>]: () => Iterators<T>[P] } = {
+        VALUES: () => this.value(),
+        KEYS: () => this.key(),
+        ENTRIES: () => [this.key(), this.value()]
+    };
 
     constructor(set: IterableSet<T>, type: K) {
         const node = set._tree;
@@ -57,12 +62,12 @@ class TreeIterator<T, K extends Kind<T>> implements Iterator<Result<T, K>> {
         if (this._path.length === 0) {
             return { done: true, value: undefined };
         }
-        const { node, keys } = last(this._path)!;
+        const { node, keys } = last(this._path);
         if (last(keys) === LEAF) {
             return { done: false, value: this.result() };
         }
 
-        const child = node.get(last(keys)!)!;
+        const child = node.get(last(keys));
         this._path.push({ node: child, keys: Array.from(child.keys()) });
         return this.dive();
     }
@@ -71,7 +76,7 @@ class TreeIterator<T, K extends Kind<T>> implements Iterator<Result<T, K>> {
         if (this._path.length === 0) {
             return;
         }
-        const keys = last(this._path)!.keys;
+        const keys = last(this._path).keys;
         keys.pop();
         if (keys.length > 0) {
             return;
@@ -91,18 +96,11 @@ class TreeIterator<T, K extends Kind<T>> implements Iterator<Result<T, K>> {
     }
 
     value(): T {
-        return last(this._path)!.node.get(LEAF)!;
+        return last(this._path).node.get(LEAF);
     }
 
     result(): Result<T, K> {
-        switch (this._type) {
-            case VALUES:
-                return this.value() as Result<T, K>;
-            case KEYS:
-                return this.key() as Result<T, K>;
-            default:
-                return [this.key(), this.value()] as Result<T, K>;
-        }
+        return this._readers[this._type]();
     }
 
     [Symbol.iterator]() {

@@ -99,4 +99,6 @@ writeFileSync('./package.json', JSON.stringify(pluginPackageJSON, 0, 4) + '\n');
 
 // updateDotEnv();
 
+execSync('node ./tools/scripts/link-agents.mjs', { stdio: 'inherit' });
+
 console.log('Common files and package.json have been synced.');

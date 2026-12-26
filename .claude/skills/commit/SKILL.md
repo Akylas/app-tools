@@ -45,7 +45,7 @@ Use what these return, not what you expect. Concretely:
 
 1. **ALWAYS** run `git diff --staged` first to see changes
 2. **ALWAYS** analyze the staged changes thoroughly
-3. **ALWAYS** split the code changes into atomic commits, one per coherent / cohesive change. A single feature spanning multiple files (module + view + test) is ONE cohesive change — do not split it by file. Only split when changes are truly unrelated (e.g. a bug fix + a new feature + a docs update)
+3. **ALWAYS** split the code changes into atomic commits, one per coherent / cohesive change. Tests for a change go in the same commit as the change itself. A single feature spanning multiple files (module + view + test) is ONE cohesive change — do not split it by file. Only split when changes are truly unrelated (e.g. a bug fix + a new feature + a docs update)
 4. **ALWAYS** run the checks that this repo actually has, derived above. Typical shapes:
     - Tests **only if a test script/runner exists**. If there is none, do not invent one and do not claim the change is "tested".
     - Types: a `svelte-check` / `tsc --noEmit` / `check` script when typing is affected
